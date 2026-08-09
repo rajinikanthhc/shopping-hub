@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #f5f6f8;
+      margin: 0;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: auto;
+    }
+
+    h1 {
+      margin-bottom: 5px;
+    }
+
+    .subtitle {
+      color: #777;
+      margin-bottom: 20px;
+    }
+
+    .card {
+      background: white;
+      padding: 20px;
+      border-radius: 12px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    }
+
+    input, select {
+      width: 100%;
+      padding: 11px;
+      margin-top: 6px;
+      margin-bottom: 12px;
+      border: 1px solid #ddd;
+      border-radius: 7px;
+      box-sizing: border-box;
+      font-size: 14px;
+    }
+
+    label {
+      font-size: 13px;
+      font-weight: bold;
+    }
+
+    button {
+      border: none;
+      padding: 10px 16px;
+      border-radius: 7px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    .add-btn {
+      width: 100%;
+      background: #222;
+      color: white;
+      font-weight: bold;
+    }
+
+    .edit-btn {
+      background: #eee;
+      margin-right: 5px;
+    }
+
+    .delete-btn {
+      background: #ffe5e5;
+      color: #c00;
+    }
+
+    .search {
+      margin-bottom: 15px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th {
+      text-align: left;
+      background: #f0f1f3;
+      padding: 12px;
+      font-size: 13px;
+    }
+
+    td {
+      padding: 12px;
+      border-bottom: 1px solid #eee;
+      font-size: 14px;
+    }
+
+    a {
+      text-decoration: none;
+    }
+
+    .price {
+      font-weight: bold;
+    }
+
+    .empty {
+      text-align: center;
+      color: #888;
+      padding: 30px;
+    }
+
+    @media (max-width: 700px) {
+      table {
+        font-size: 12px;
+      }
+
+      th, td {
+        padding: 8px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <h1>🛒 Shopping Hub</h1>
+  <div class="subtitle">My Personal Shopping List</div>
+
+  <!-- ADD ITEM -->
+  <div class="card">
+
+    <h3 id="formTitle">Add Shopping Item</h3>
+
+    <input type="hidden" id="editRow">
+
+    <label>Item</label>
+    <input type="text" id="item" placeholder="Example: Toothpaste">
+
+    <label>Category</label>
+    <input type="text" id="category" placeholder="Example: Personal Care">
+
+    <label>Quantity</label>
+    <input type="text" id="quantity" placeholder="Example: 2">
+
+    <label>Last Purchase Price</label>
+    <input type="number" id="price" placeholder="Example: 120">
+
+    <label>Online Link</label>
+    <input type="url" id="link" placeholder="Paste Amazon / Flipkart / other link">
+
+    <button class="add-btn" onclick="saveItem()">
+      Save Item
+    </button>
+
+  </div>
+
+
+  <!-- SHOPPING LIST -->
+  <div class="card">
+
+    <h3>My Shopping List</h3>
+
+    <input
+      class="search"
+      type="text"
+      id="search"
+      placeholder="🔎 Search items..."
+      onkeyup="displayItems()"
+    >
+
+    <div id="tableContainer"></div>
+
+  </div>
+
+</div>
+
+
+<script>
+
+let items = [];
+
+
+/* ================================
+   LOAD ITEMS
+================================ */
+
+window.onload = function() {
+
+  google.script.run
+    .withSuccessHandler(function(data) {
+
+      items = data;
+      displayItems();
+
+    })
+    .getItems();
+
+};
+
+
+/* ================================
+   DISPLAY ITEMS
+================================ */
+
+function displayItems() {
+
+  const searchText =
+    document.getElementById("search").value.toLowerCase();
+
+  const filtered = items.filter(item =>
+    String(item.item).toLowerCase().includes(searchText) ||
+    String(item.category).toLowerCase().includes(searchText)
+  );
+
+  if (filtered.length === 0) {
+
+    document.getElementById("tableContainer").innerHTML =
+      '<div class="empty">No shopping items found.</div>';
+
+    return;
+  }
+
+
+  let html = `
+    <table>
+
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Category</th>
+          <th>Quantity</th>
+          <th>Last Price</th>
+          <th>Link</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+
+      <tbody>
+  `;
+
+
+  filtered.forEach(item => {
+
+    html += `
+      <tr>
+
+        <td><strong>${escapeHtml(item.item)}</strong></td>
+
+        <td>${escapeHtml(item.category)}</td>
+
+        <td>${escapeHtml(item.quantity)}</td>
+
+        <td class="price">
+          ₹${escapeHtml(item.price)}
+        </td>
+
+        <td>
+          ${
+            item.link
+            ? `<a href="${escapeHtml(item.link)}"
+                 target="_blank">🔗 Open</a>`
+            : "-"
+          }
+        </td>
+
+        <td>
+
+          <button
+            class="edit-btn"
+            onclick="editItem(${item.row})">
+            ✏️
+          </button>
+
+          <button
+            class="delete-btn"
+            onclick="deleteItem(${item.row})">
+            🗑️
+          </button>
+
+        </td>
+
+      </tr>
+    `;
+
+  });
+
+
+  html += `
+      </tbody>
+    </table>
+  `;
+
+
+  document.getElementById("tableContainer").innerHTML = html;
+
+}
+
+
+/* ================================
+   SAVE ITEM
+================================ */
+
+function saveItem() {
+
+  const item =
+    document.getElementById("item").value.trim();
+
+  const category =
+    document.getElementById("category").value.trim();
+
+  const quantity =
+    document.getElementById("quantity").value.trim();
+
+  const price =
+    document.getElementById("price").value.trim();
+
+  const link =
+    document.getElementById("link").value.trim();
+
+  const editRow =
+    document.getElementById("editRow").value;
+
+
+  if (!item) {
+
+    alert("Please enter the item name.");
+
+    return;
+  }
+
+
+  if (editRow) {
+
+    google.script.run
+      .withSuccessHandler(function(data) {
+
+        items = data;
+
+        clearForm();
+
+        displayItems();
+
+      })
+      .updateItem(
+        Number(editRow),
+        item,
+        category,
+        quantity,
+        price,
+        link
+      );
+
+  } else {
+
+    google.script.run
+      .withSuccessHandler(function(data) {
+
+        items = data;
+
+        clearForm();
+
+        displayItems();
+
+      })
+      .addItem(
+        item,
+        category,
+        quantity,
+        price,
+        link
+      );
+
+  }
+
+}
+
+
+/* ================================
+   EDIT ITEM
+================================ */
+
+function editItem(row) {
+
+  const item = items.find(x => x.row === row);
+
+  if (!item) return;
+
+
+  document.getElementById("editRow").value = row;
+
+  document.getElementById("item").value =
+    item.item;
+
+  document.getElementById("category").value =
+    item.category;
+
+  document.getElementById("quantity").value =
+    item.quantity;
+
+  document.getElementById("price").value =
+    item.price;
+
+  document.getElementById("link").value =
+    item.link;
+
+
+  document.getElementById("formTitle").innerText =
+    "Edit Shopping Item";
+
+
+  document.querySelector(".add-btn").innerText =
+    "Update Item";
+
+
+  window.scrollTo({
+    top: 0,
+    behavior: "smooth"
+  });
+
+}
+
+
+/* ================================
+   DELETE ITEM
+================================ */
+
+function deleteItem(row) {
+
+  if (!confirm("Delete this shopping item?")) {
+    return;
+  }
+
+
+  google.script.run
+    .withSuccessHandler(function(data) {
+
+      items = data;
+
+      displayItems();
+
+    })
+    .deleteItem(row);
+
+}
+
+
+/* ================================
+   CLEAR FORM
+================================ */
+
+function clearForm() {
+
+  document.getElementById("editRow").value = "";
+
+  document.getElementById("item").value = "";
+
+  document.getElementById("category").value = "";
+
+  document.getElementById("quantity").value = "";
+
+  document.getElementById("price").value = "";
+
+  document.getElementById("link").value = "";
+
+
+  document.getElementById("formTitle").innerText =
+    "Add Shopping Item";
+
+
+  document.querySelector(".add-btn").innerText =
+    "Save Item";
+
+}
+
+
+/* ================================
+   ESCAPE HTML
+================================ */
+
+function escapeHtml(value) {
+
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
+}
+
+</script>
+
+</body>
+</html>
