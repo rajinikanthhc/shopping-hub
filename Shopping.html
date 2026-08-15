@@ -1,0 +1,289 @@
+<div id="shoppingPage" class="shopping-page">
+
+  <div class="card">
+
+    <!-- ================================
+         TOOLBAR
+    ================================= -->
+
+    <div class="toolbar">
+
+      <div class="search-box">
+
+        <input
+          type="text"
+          id="search"
+          placeholder="Search item or category..."
+          onkeyup="displayItems()">
+
+        <button
+          type="button"
+          class="clear-search"
+          onclick="clearSearch()">
+          ✕
+        </button>
+
+      </div>
+
+
+      <select
+        id="categoryFilter"
+        class="category-filter"
+        onchange="displayItems()">
+
+        <option value="">
+          All Categories
+        </option>
+
+      </select>
+
+    </div>
+
+
+    <!-- ================================
+         ADD / EDIT FORM
+    ================================= -->
+
+    <div
+      id="itemForm"
+      class="add-form">
+
+      <h2 id="formTitle">
+        Add Item
+      </h2>
+
+
+      <input
+        type="hidden"
+        id="editRow">
+
+
+      <div class="form-group">
+
+        <label>
+          Item
+        </label>
+
+        <input
+          type="text"
+          id="itemField"
+          placeholder="Item name">
+
+      </div>
+
+
+      <div class="form-group">
+
+        <label>
+          Category
+        </label>
+
+        <select id="categoryField">
+
+          <option value="">
+            Select Category
+          </option>
+
+        </select>
+
+      </div>
+
+
+      <div class="form-group">
+
+        <label>
+          Quantity
+        </label>
+
+        <input
+          type="text"
+          id="quantityField"
+          placeholder="Quantity">
+
+      </div>
+
+
+      <div class="form-group">
+
+        <label>
+          Last Purchase Price
+        </label>
+
+        <input
+          type="number"
+          id="priceField"
+          placeholder="Price"
+          step="0.01">
+
+      </div>
+
+
+      <div class="form-group">
+
+        <label>
+          Online Link
+        </label>
+
+        <input
+          type="url"
+          id="linkField"
+          placeholder="https://...">
+
+      </div>
+
+
+      <div class="form-buttons">
+
+        <button
+          type="button"
+          class="primary-button"
+          onclick="saveItem()">
+          Save
+        </button>
+
+        <button
+          type="button"
+          class="secondary-button"
+          onclick="cancelItemForm()">
+          Cancel
+        </button>
+
+        <button
+          type="button"
+          id="deleteItemButton"
+          class="secondary-button delete-button"
+          onclick="deleteCurrentItem()"
+          style="display:none;">
+          Delete
+        </button>
+
+      </div>
+
+    </div>
+
+
+    <!-- ================================
+         SORT OPTIONS
+    ================================= -->
+
+    <div
+      id="sortOptions"
+      style="display:none; margin-bottom:15px;">
+
+      <select
+        id="sortSelect"
+        onchange="displayItems()">
+
+        <option value="itemAsc">
+          Item A → Z
+        </option>
+
+        <option value="categoryAsc">
+          Category A → Z
+        </option>
+
+        <option value="priceAsc">
+          Price Low → High
+        </option>
+
+        <option value="priceDesc">
+          Price High → Low
+        </option>
+
+      </select>
+
+    </div>
+
+
+    <!-- ================================
+         SHOPPING LIST
+    ================================= -->
+
+    <div class="table-wrapper">
+
+      <table>
+
+        <thead>
+
+          <tr>
+
+            <th>
+              ♥
+            </th>
+
+            <th>
+              ID
+            </th>
+
+            <th>
+              Item
+            </th>
+
+            <th>
+              Category
+            </th>
+
+            <th>
+              Quantity
+            </th>
+
+            <th>
+              Last Price
+            </th>
+
+            <th>
+              Link
+            </th>
+
+            <th>
+              Edit
+            </th>
+
+          </tr>
+
+        </thead>
+
+
+        <tbody id="itemsTableBody">
+
+          <tr>
+
+            <td
+              colspan="8"
+              class="empty-message">
+
+              Loading...
+
+            </td>
+
+          </tr>
+
+        </tbody>
+
+      </table>
+
+    </div>
+
+  </div>
+
+
+  <!-- ================================
+       NEXT BUY
+  ================================= -->
+
+  <div
+    id="nextBuySection"
+    class="card next-buy"
+    style="display:none;">
+
+    <h2>
+      ❤️ Next Buy
+    </h2>
+
+    <div
+      id="nextBuyList">
+    </div>
+
+  </div>
+
+</div>

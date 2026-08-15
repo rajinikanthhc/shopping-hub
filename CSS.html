@@ -1,0 +1,376 @@
+<style>
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #f4f5f7;
+  color: #111;
+}
+
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 28px 20px 50px;
+}
+
+
+/* ================================
+   HEADER
+================================ */
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.header-left h1 {
+  margin: 0;
+  font-size: 30px;
+}
+
+.subtitle {
+  margin-top: 5px;
+  color: #666;
+  font-size: 16px;
+}
+
+.header-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.header-buttons button {
+  padding: 10px 14px;
+  border: 1px solid #ddd;
+  background: white;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.header-buttons button:hover {
+  background: #f1f1f1;
+}
+
+
+/* ================================
+   MAIN CARD
+================================ */
+
+.card {
+  background: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+}
+
+
+/* ================================
+   TOOLBAR
+================================ */
+
+.toolbar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.search-box {
+  position: relative;
+  flex: 1;
+}
+
+.search-box input {
+  width: 100%;
+  padding: 10px 38px 10px 12px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  font-size: 14px;
+}
+
+.clear-search {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #777;
+  font-size: 16px;
+  cursor: pointer;
+  padding: 5px 8px;
+}
+
+.clear-search:hover {
+  color: #000;
+}
+
+.category-filter {
+  min-width: 170px;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+}
+
+
+/* ================================
+   TABLE
+================================ */
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th {
+  background: #f1f2f4;
+  padding: 10px 8px;
+  text-align: left;
+  font-size: 13px;
+}
+
+td {
+  padding: 10px 8px;
+  border-bottom: 1px solid #eee;
+  font-size: 13px;
+}
+
+tr:hover {
+  background: #fafafa;
+}
+
+
+/* ================================
+   FAVORITE
+================================ */
+
+.favorite-button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 17px;
+}
+
+.favorite-button.active {
+  color: #e91e63;
+}
+
+
+/* ================================
+   ACTION BUTTONS
+================================ */
+
+.action-button {
+  border: 1px solid #ddd;
+  background: white;
+  border-radius: 6px;
+  padding: 5px 8px;
+  cursor: pointer;
+  margin-right: 3px;
+}
+
+.action-button:hover {
+  background: #f3f3f3;
+}
+
+.delete-button:hover {
+  background: #ffe5e5;
+}
+
+
+/* ================================
+   LINKS
+================================ */
+
+.open-link {
+  color: #6a3db8;
+  text-decoration: none;
+}
+
+.open-link:hover {
+  text-decoration: underline;
+}
+
+
+/* ================================
+   EMPTY MESSAGE
+================================ */
+
+.empty-message {
+  text-align: center;
+  padding: 25px;
+  color: #777;
+}
+
+
+/* ================================
+   SETTINGS
+================================ */
+
+.settings-page {
+  display: none;
+}
+
+.settings-page.active {
+  display: block;
+}
+
+.shopping-page {
+  display: block;
+}
+
+.shopping-page.hidden {
+  display: none;
+}
+
+.settings-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 15px;
+}
+
+.category-input {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 15px;
+}
+
+.category-input input {
+  flex: 1;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+}
+
+.category-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.category-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px;
+  border-bottom: 1px solid #eee;
+}
+
+
+/* ================================
+   ADD ITEM
+================================ */
+
+.add-form {
+  display: none;
+}
+
+.add-form.active {
+  display: block;
+}
+
+.form-group {
+  margin-bottom: 13px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 13px;
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+
+.form-group input,
+.form-group select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+}
+
+.form-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.primary-button {
+  background: #222;
+  color: white;
+  border: none;
+  border-radius: 7px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+.secondary-button {
+  background: white;
+  border: 1px solid #ddd;
+  border-radius: 7px;
+  padding: 10px 16px;
+  cursor: pointer;
+}
+
+
+/* ================================
+   NEXT BUY
+================================ */
+
+.next-buy {
+  margin-top: 20px;
+}
+
+.next-buy h2 {
+  font-size: 18px;
+}
+
+
+/* ================================
+   RESPONSIVE
+================================ */
+
+@media (max-width: 700px) {
+
+  .app {
+    padding: 15px 10px 30px;
+  }
+
+  .header {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .header-buttons {
+    width: 100%;
+  }
+
+  .header-buttons button {
+    flex: 1;
+  }
+
+  .toolbar {
+    flex-direction: column;
+  }
+
+  .category-filter {
+    width: 100%;
+  }
+
+  th,
+  td {
+    white-space: nowrap;
+  }
+
+}
+
+</style>

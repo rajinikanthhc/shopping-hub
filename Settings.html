@@ -1,0 +1,58 @@
+<div id="settingsPage" class="settings-page">
+
+  <div class="card">
+
+    <div class="settings-header">
+
+      <h2>
+        ⚙️ Settings
+      </h2>
+
+      <button
+        type="button"
+        class="secondary-button"
+        onclick="showShopping()">
+        ← Back to Shopping
+      </button>
+
+    </div>
+
+
+    <!-- ================================
+         CATEGORY ADD
+    ================================= -->
+
+    <div class="category-input">
+
+      <input
+        type="text"
+        id="newCategory"
+        placeholder="Enter new category">
+
+      <button
+        type="button"
+        class="primary-button"
+        onclick="addNewCategory()">
+        Add Category
+      </button>
+
+    </div>
+
+
+    <!-- ================================
+         CATEGORY LIST
+    ================================= -->
+
+    <ul
+      id="categoryList"
+      class="category-list">
+
+      <li>
+        Loading...
+      </li>
+
+    </ul>
+
+  </div>
+
+</div>

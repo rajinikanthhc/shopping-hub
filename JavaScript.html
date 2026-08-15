@@ -1,0 +1,1313 @@
+<script>
+
+/* =================================
+   GLOBAL DATA
+================================= */
+
+let items = [];
+let categories = [];
+
+
+/* =================================
+   PAGE LOAD
+================================= */
+
+window.onload = function () {
+
+  loadItems();
+  loadCategories();
+
+};
+
+
+/* =================================
+   LOAD ITEMS
+================================= */
+
+function loadItems() {
+
+  google.script.run
+
+    .withSuccessHandler(function (data) {
+
+      items = data || [];
+
+      displayItems();
+      loadNextBuy();
+
+    })
+
+    .withFailureHandler(showError)
+
+    .getItems();
+
+}
+
+
+/* =================================
+   DISPLAY ITEMS
+================================= */
+
+function displayItems() {
+
+  const tbody =
+    document.getElementById(
+      "itemsTableBody"
+    );
+
+  if (!tbody) return;
+
+
+  const searchInput =
+    document.getElementById("search");
+
+  const categoryFilter =
+    document.getElementById(
+      "categoryFilter"
+    );
+
+
+  const searchText =
+    searchInput
+      ? searchInput.value
+          .trim()
+          .toLowerCase()
+      : "";
+
+
+  const selectedCategory =
+    categoryFilter
+      ? categoryFilter.value
+      : "";
+
+
+  let filtered =
+    items.filter(function (item) {
+
+      const matchesSearch =
+        !searchText ||
+
+        String(item.item)
+          .toLowerCase()
+          .includes(searchText) ||
+
+        String(item.category)
+          .toLowerCase()
+          .includes(searchText);
+
+
+      const matchesCategory =
+        !selectedCategory ||
+
+        String(item.category) ===
+        selectedCategory;
+
+
+      return (
+        matchesSearch &&
+        matchesCategory
+      );
+
+    });
+
+
+  /* =================================
+     SORT
+  ================================= */
+
+  const sortSelect =
+    document.getElementById(
+      "sortSelect"
+    );
+
+  const sortValue =
+    sortSelect
+      ? sortSelect.value
+      : "itemAsc";
+
+
+  filtered.sort(function (a, b) {
+
+    /* FAVORITES ALWAYS FIRST */
+
+    if (
+      Boolean(a.favorite) !==
+      Boolean(b.favorite)
+    ) {
+
+      return a.favorite ? -1 : 1;
+
+    }
+
+
+    if (sortValue === "categoryAsc") {
+
+      return String(a.category)
+        .localeCompare(
+          String(b.category)
+        );
+
+    }
+
+
+    if (sortValue === "priceAsc") {
+
+      return (
+        Number(a.price || 0) -
+        Number(b.price || 0)
+      );
+
+    }
+
+
+    if (sortValue === "priceDesc") {
+
+      return (
+        Number(b.price || 0) -
+        Number(a.price || 0)
+      );
+
+    }
+
+
+    /* DEFAULT ITEM A-Z */
+
+    return String(a.item)
+      .localeCompare(
+        String(b.item)
+      );
+
+  });
+
+
+  /* =================================
+     EMPTY
+  ================================= */
+
+  if (filtered.length === 0) {
+
+    tbody.innerHTML = `
+      <tr>
+        <td
+          colspan="8"
+          class="empty-message">
+
+          No items found.
+
+        </td>
+      </tr>
+    `;
+
+    return;
+
+  }
+
+
+  /* =================================
+     BUILD TABLE
+  ================================= */
+
+  let html = "";
+
+
+  filtered.forEach(function (item) {
+
+    const favoriteClass =
+      item.favorite
+        ? "active"
+        : "";
+
+
+    const favoriteIcon =
+      item.favorite
+        ? "♥"
+        : "♡";
+
+
+    const linkHtml =
+      item.link
+        ? `
+          <a
+            href="${escapeHtml(item.link)}"
+            target="_blank"
+            class="open-link">
+
+            Open
+
+          </a>
+        `
+        : "-";
+
+
+    html += `
+
+      <tr>
+
+        <td>
+
+          <button
+            type="button"
+            class="favorite-button ${favoriteClass}"
+            onclick="toggleFavorite('${escapeJs(item.row)}')">
+
+            ${favoriteIcon}
+
+          </button>
+
+        </td>
+
+
+        <td>
+          ${escapeHtml(item.id)}
+        </td>
+
+
+        <td>
+          ${escapeHtml(item.item)}
+        </td>
+
+
+        <td>
+          ${escapeHtml(item.category)}
+        </td>
+
+
+        <td>
+          ${escapeHtml(item.quantity)}
+        </td>
+
+
+        <td>
+          ₹${formatPrice(item.price)}
+        </td>
+
+
+        <td>
+          ${linkHtml}
+        </td>
+
+
+        <td>
+
+          <button
+            type="button"
+            class="action-button"
+            onclick="editItem('${escapeJs(item.row)}')">
+
+            ✏️
+
+          </button>
+
+        </td>
+
+      </tr>
+
+    `;
+
+  });
+
+
+  tbody.innerHTML = html;
+
+}
+
+
+/* =================================
+   CLEAR SEARCH
+================================= */
+
+function clearSearch() {
+
+  const searchBox =
+    document.getElementById(
+      "search"
+    );
+
+  if (!searchBox) return;
+
+
+  searchBox.value = "";
+
+  displayItems();
+
+  searchBox.focus();
+
+}
+
+
+/* =================================
+   FOCUS SEARCH
+================================= */
+
+function focusSearch() {
+
+  showShopping();
+
+
+  const searchBox =
+    document.getElementById(
+      "search"
+    );
+
+
+  if (searchBox) {
+
+    searchBox.focus();
+
+  }
+
+}
+
+
+/* =================================
+   SORT OPTIONS
+================================= */
+
+function showSortOptions() {
+
+  showShopping();
+
+
+  const box =
+    document.getElementById(
+      "sortOptions"
+    );
+
+
+  if (!box) return;
+
+
+  if (
+    box.style.display === "none" ||
+    box.style.display === ""
+  ) {
+
+    box.style.display = "block";
+
+  } else {
+
+    box.style.display = "none";
+
+  }
+
+}
+
+
+/* =================================
+   ADD ITEM
+================================= */
+
+function showAddItem() {
+
+  showShopping();
+
+
+  const form =
+    document.getElementById(
+      "itemForm"
+    );
+
+
+  document.getElementById(
+    "formTitle"
+  ).textContent = "Add Item";
+
+
+  document.getElementById(
+    "editRow"
+  ).value = "";
+
+
+  document.getElementById(
+    "itemField"
+  ).value = "";
+
+
+  document.getElementById(
+    "categoryField"
+  ).value = "";
+
+
+  document.getElementById(
+    "quantityField"
+  ).value = "";
+
+
+  document.getElementById(
+    "priceField"
+  ).value = "";
+
+
+  document.getElementById(
+    "linkField"
+  ).value = "";
+
+
+  document.getElementById(
+    "deleteItemButton"
+  ).style.display = "none";
+
+
+  form.classList.add("active");
+
+
+  document.getElementById(
+    "itemField"
+  ).focus();
+
+}
+
+
+/* =================================
+   EDIT ITEM
+================================= */
+
+function editItem(row) {
+
+  showShopping();
+
+
+  const item =
+    items.find(function (x) {
+
+      return String(x.row) ===
+        String(row);
+
+    });
+
+
+  if (!item) return;
+
+
+  document.getElementById(
+    "formTitle"
+  ).textContent = "Edit Item";
+
+
+  document.getElementById(
+    "editRow"
+  ).value = item.row;
+
+
+  document.getElementById(
+    "itemField"
+  ).value = item.item;
+
+
+  document.getElementById(
+    "categoryField"
+  ).value = item.category;
+
+
+  document.getElementById(
+    "quantityField"
+  ).value = item.quantity;
+
+
+  document.getElementById(
+    "priceField"
+  ).value = item.price;
+
+
+  document.getElementById(
+    "linkField"
+  ).value = item.link;
+
+
+  document.getElementById(
+    "deleteItemButton"
+  ).style.display = "inline-block";
+
+
+  document.getElementById(
+    "itemForm"
+  ).classList.add("active");
+
+
+  document.getElementById(
+    "itemField"
+  ).focus();
+
+}
+
+
+/* =================================
+   SAVE ITEM
+================================= */
+
+function saveItem() {
+
+  const row =
+    document.getElementById(
+      "editRow"
+    ).value;
+
+
+  const item =
+    document.getElementById(
+      "itemField"
+    ).value.trim();
+
+
+  const category =
+    document.getElementById(
+      "categoryField"
+    ).value;
+
+
+  const quantity =
+    document.getElementById(
+      "quantityField"
+    ).value;
+
+
+  const price =
+    document.getElementById(
+      "priceField"
+    ).value;
+
+
+  const link =
+    document.getElementById(
+      "linkField"
+    ).value.trim();
+
+
+  if (!item) {
+
+    alert("Please enter item name.");
+
+    return;
+
+  }
+
+
+  if (!category) {
+
+    alert("Please select category.");
+
+    return;
+
+  }
+
+
+  if (row) {
+
+    /* UPDATE */
+
+    google.script.run
+
+      .withSuccessHandler(function (result) {
+
+        if (
+          !result ||
+          result.success === false
+        ) {
+
+          alert(
+            result.message ||
+            "Unable to update item."
+          );
+
+          return;
+
+        }
+
+
+        items =
+          result.items || [];
+
+
+        cancelItemForm();
+
+        displayItems();
+
+        loadNextBuy();
+
+      })
+
+      .withFailureHandler(showError)
+
+      .updateItem(
+        Number(row),
+        item,
+        category,
+        quantity,
+        price,
+        link
+      );
+
+
+  } else {
+
+    /* ADD */
+
+    google.script.run
+
+      .withSuccessHandler(function (result) {
+
+        if (
+          !result ||
+          result.success === false
+        ) {
+
+          alert(
+            result.message ||
+            "Unable to add item."
+          );
+
+          return;
+
+        }
+
+
+        items =
+          result.items || [];
+
+
+        cancelItemForm();
+
+        displayItems();
+
+        loadNextBuy();
+
+      })
+
+      .withFailureHandler(showError)
+
+      .addItem(
+        item,
+        category,
+        quantity,
+        price,
+        link
+      );
+
+  }
+
+}
+
+
+/* =================================
+   CANCEL FORM
+================================= */
+
+function cancelItemForm() {
+
+  document.getElementById(
+    "itemForm"
+  ).classList.remove("active");
+
+}
+
+
+/* =================================
+   DELETE CURRENT ITEM
+================================= */
+
+function deleteCurrentItem() {
+
+  const row =
+    document.getElementById(
+      "editRow"
+    ).value;
+
+
+  if (!row) return;
+
+
+  const item =
+    items.find(function (x) {
+
+      return String(x.row) ===
+        String(row);
+
+    });
+
+
+  if (!item) return;
+
+
+  const confirmDelete =
+    confirm(
+      'Delete "' +
+      item.item +
+      '"?'
+    );
+
+
+  if (!confirmDelete) return;
+
+
+  google.script.run
+
+    .withSuccessHandler(function (data) {
+
+      items = data || [];
+
+      cancelItemForm();
+
+      displayItems();
+
+      loadNextBuy();
+
+    })
+
+    .withFailureHandler(showError)
+
+    .deleteItem(
+      Number(row)
+    );
+
+}
+
+
+/* =================================
+   FAVORITE
+================================= */
+
+function toggleFavorite(row) {
+
+  google.script.run
+
+    .withSuccessHandler(function (data) {
+
+      items = data || [];
+
+      displayItems();
+
+      loadNextBuy();
+
+    })
+
+    .withFailureHandler(showError)
+
+    .toggleFavorite(
+      Number(row)
+    );
+
+}
+
+
+/* =================================
+   LOAD CATEGORIES
+================================= */
+
+function loadCategories() {
+
+  google.script.run
+
+    .withSuccessHandler(function (data) {
+
+      categories =
+        data || [];
+
+
+      populateCategoryFields();
+
+    })
+
+    .withFailureHandler(showError)
+
+    .getCategories();
+
+}
+
+
+/* =================================
+   POPULATE CATEGORY FIELDS
+================================= */
+
+function populateCategoryFields() {
+
+  const categoryField =
+    document.getElementById(
+      "categoryField"
+    );
+
+
+  const categoryFilter =
+    document.getElementById(
+      "categoryFilter"
+    );
+
+
+  if (categoryField) {
+
+    categoryField.innerHTML =
+      '<option value="">Select Category</option>';
+
+
+    categories.forEach(function (category) {
+
+      categoryField.innerHTML +=
+        `
+        <option value="${escapeHtml(category)}">
+          ${escapeHtml(category)}
+        </option>
+        `;
+
+    });
+
+  }
+
+
+  if (categoryFilter) {
+
+    categoryFilter.innerHTML =
+      '<option value="">All Categories</option>';
+
+
+    categories.forEach(function (category) {
+
+      categoryFilter.innerHTML +=
+        `
+        <option value="${escapeHtml(category)}">
+          ${escapeHtml(category)}
+        </option>
+        `;
+
+    });
+
+  }
+
+}
+
+
+/* =================================
+   SETTINGS
+================================= */
+
+function showSettings() {
+
+  document.getElementById(
+    "shoppingPage"
+  ).classList.add("hidden");
+
+
+  document.getElementById(
+    "settingsPage"
+  ).classList.add("active");
+
+
+  loadSettingsCategories();
+
+}
+
+
+/* =================================
+   SHOPPING PAGE
+================================= */
+
+function showShopping() {
+
+  document.getElementById(
+    "settingsPage"
+  ).classList.remove("active");
+
+
+  document.getElementById(
+    "shoppingPage"
+  ).classList.remove("hidden");
+
+}
+
+
+/* =================================
+   SETTINGS CATEGORIES
+================================= */
+
+function loadSettingsCategories() {
+
+  google.script.run
+
+    .withSuccessHandler(function (data) {
+
+      categories =
+        data || [];
+
+
+      const list =
+        document.getElementById(
+          "categoryList"
+        );
+
+
+      if (!list) return;
+
+
+      if (categories.length === 0) {
+
+        list.innerHTML =
+          `
+          <li>
+            No categories added.
+          </li>
+          `;
+
+        return;
+
+      }
+
+
+      let html = "";
+
+
+      categories.forEach(function (category) {
+
+        html += `
+
+          <li>
+
+            <span>
+              ${escapeHtml(category)}
+            </span>
+
+            <button
+              type="button"
+              class="action-button delete-button"
+              onclick="deleteCategoryItem('${escapeJs(category)}')">
+
+              Delete
+
+            </button>
+
+          </li>
+
+        `;
+
+      });
+
+
+      list.innerHTML = html;
+
+    })
+
+    .withFailureHandler(showError)
+
+    .getCategories();
+
+}
+
+
+/* =================================
+   ADD CATEGORY
+================================= */
+
+function addNewCategory() {
+
+  const input =
+    document.getElementById(
+      "newCategory"
+    );
+
+
+  const category =
+    input.value.trim();
+
+
+  if (!category) {
+
+    alert(
+      "Please enter category."
+    );
+
+    return;
+
+  }
+
+
+  google.script.run
+
+    .withSuccessHandler(function (data) {
+
+      categories =
+        data || [];
+
+
+      input.value = "";
+
+
+      loadSettingsCategories();
+
+      populateCategoryFields();
+
+    })
+
+    .withFailureHandler(showError)
+
+    .addCategory(
+      category
+    );
+
+}
+
+
+/* =================================
+   DELETE CATEGORY
+================================= */
+
+function deleteCategoryItem(category) {
+
+  const ok =
+    confirm(
+      'Delete category "' +
+      category +
+      '"?'
+    );
+
+
+  if (!ok) return;
+
+
+  google.script.run
+
+    .withSuccessHandler(function (data) {
+
+      categories =
+        data || [];
+
+
+      loadSettingsCategories();
+
+      populateCategoryFields();
+
+    })
+
+    .withFailureHandler(showError)
+
+    .deleteCategory(
+      category
+    );
+
+}
+
+
+/* =================================
+   NEXT BUY
+================================= */
+
+function loadNextBuy() {
+
+  google.script.run
+
+    .withSuccessHandler(function (data) {
+
+      const section =
+        document.getElementById(
+          "nextBuySection"
+        );
+
+
+      const container =
+        document.getElementById(
+          "nextBuyList"
+        );
+
+
+      if (!section || !container) {
+        return;
+      }
+
+
+      const nextBuy =
+        data || [];
+
+
+      if (nextBuy.length === 0) {
+
+        section.style.display =
+          "none";
+
+        container.innerHTML = "";
+
+        return;
+
+      }
+
+
+      section.style.display =
+        "block";
+
+
+      let html = "";
+
+
+      nextBuy.forEach(function (item) {
+
+        html += `
+
+          <div
+            style="
+              display:flex;
+              justify-content:space-between;
+              align-items:center;
+              padding:10px 0;
+              border-bottom:1px solid #eee;
+            ">
+
+            <div>
+
+              <strong>
+                ${escapeHtml(item.item)}
+              </strong>
+
+              <div
+                style="
+                  font-size:12px;
+                  color:#777;
+                ">
+
+                ${escapeHtml(item.category)}
+                ·
+                ${escapeHtml(item.quantity)}
+                ·
+                ₹${formatPrice(item.price)}
+
+              </div>
+
+            </div>
+
+
+            <button
+              type="button"
+              class="action-button"
+              onclick="removeNextBuy('${escapeJs(item.item)}')">
+
+              Bought ✓
+
+            </button>
+
+          </div>
+
+        `;
+
+      });
+
+
+      container.innerHTML = html;
+
+    })
+
+    .withFailureHandler(showError)
+
+    .getNextBuy();
+
+}
+
+
+/* =================================
+   REMOVE NEXT BUY
+================================= */
+
+function removeNextBuy(item) {
+
+  google.script.run
+
+    .withSuccessHandler(function () {
+
+      loadNextBuy();
+
+    })
+
+    .withFailureHandler(showError)
+
+    .removeFromNextBuy(
+      item
+    );
+
+}
+
+
+/* =================================
+   ERROR
+================================= */
+
+function showError(error) {
+
+  console.error(error);
+
+  alert(
+    error &&
+    error.message
+      ? error.message
+      : "Something went wrong."
+  );
+
+}
+
+
+/* =================================
+   PRICE FORMAT
+================================= */
+
+function formatPrice(price) {
+
+  if (
+    price === "" ||
+    price === null ||
+    price === undefined
+  ) {
+
+    return "0.00";
+
+  }
+
+
+  const number =
+    Number(price);
+
+
+  if (isNaN(number)) {
+    return String(price);
+  }
+
+
+  return number.toFixed(2);
+
+}
+
+
+/* =================================
+   HTML ESCAPE
+================================= */
+
+function escapeHtml(value) {
+
+  return String(
+    value === undefined ||
+    value === null
+      ? ""
+      : value
+  )
+
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+
+}
+
+
+/* =================================
+   JAVASCRIPT ESCAPE
+================================= */
+
+function escapeJs(value) {
+
+  return String(
+    value === undefined ||
+    value === null
+      ? ""
+      : value
+  )
+
+    .replace(/\\/g, "\\\\")
+    .replace(/'/g, "\\'")
+    .replace(/\r/g, "\\r")
+    .replace(/\n/g, "\\n");
+
+}
+
+</script>
