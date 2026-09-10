@@ -235,6 +235,8 @@ function generateItemId() {
 
 /* =========================================================
    ADD ITEM
+   ONE ITEM NAME CAN EXIST ONLY ONCE
+   ACROSS ALL CATEGORIES
 ========================================================= */
 
 function addItem(
@@ -247,9 +249,7 @@ function addItem(
   const sheet =
     SpreadsheetApp
       .getActiveSpreadsheet()
-      .getSheetByName(
-        'Shopping_List'
-      );
+      .getSheetByName('Shopping_List');
 
 
   if (!sheet) {
@@ -266,34 +266,39 @@ function addItem(
   }
 
 
+  /* -----------------------------------------
+     CLEAN INPUT
+  ----------------------------------------- */
+
   item =
     String(
       item || ''
-    ).trim();
+    )
+      .trim();
 
 
   category =
     String(
       category || ''
-    ).trim();
+    )
+      .trim();
 
 
   link =
     String(
       link || ''
-    ).trim();
+    )
+      .trim();
 
 
   const buy =
     addToBuy === true ||
-    String(
-      addToBuy
-    ).toLowerCase() === 'true';
+    String(addToBuy).toLowerCase() === 'true';
 
 
-  /*
-     Item required
-  */
+  /* -----------------------------------------
+     VALIDATION
+  ----------------------------------------- */
 
   if (!item) {
 
@@ -309,10 +314,29 @@ function addItem(
   }
 
 
-  /*
-     Duplicate item check
-     Case insensitive
-  */
+  if (!category) {
+
+    return {
+
+      success: false,
+
+      message:
+        'Please select a category.'
+
+    };
+
+  }
+
+
+  /* -----------------------------------------
+     DUPLICATE CHECK
+     
+     IMPORTANT:
+     Check COLUMN A = Item
+     
+     This checks the ENTIRE Shopping_List,
+     regardless of category.
+  ----------------------------------------- */
 
   const lastRow =
     sheet.getLastRow();
@@ -332,6 +356,10 @@ function addItem(
         .flat();
 
 
+    const normalizedNewItem =
+      item.toLowerCase();
+
+
     const duplicate =
       existingItems.some(
         function(existingItem) {
@@ -341,7 +369,7 @@ function addItem(
           )
             .trim()
             .toLowerCase() ===
-          item.toLowerCase();
+          normalizedNewItem;
 
         }
       );
@@ -356,7 +384,7 @@ function addItem(
         message:
           'Item "' +
           item +
-          '" already exists.'
+          '" already exists in another category or in the Shopping List.'
 
       };
 
@@ -365,15 +393,15 @@ function addItem(
   }
 
 
-  /*
-     Add new row
-
-     A Item
-     B Category
-     C Link
-     D Add to buy
-     E Favorite
-  */
+  /* -----------------------------------------
+     ADD ROW
+     
+     A = Item
+     B = Category
+     C = Online Link
+     D = Add to buy
+     E = Favorite
+  ----------------------------------------- */
 
   sheet.appendRow([
 
@@ -390,9 +418,9 @@ function addItem(
   ]);
 
 
-  /*
-     Also update Next_Buy
-  */
+  /* -----------------------------------------
+     BUY LIST
+  ----------------------------------------- */
 
   if (buy) {
 
@@ -424,6 +452,8 @@ function addItem(
 
 /* =========================================================
    UPDATE ITEM
+   ONE ITEM NAME CAN EXIST ONLY ONCE
+   ACROSS ALL CATEGORIES
 ========================================================= */
 
 function updateItem(
@@ -437,9 +467,7 @@ function updateItem(
   const sheet =
     SpreadsheetApp
       .getActiveSpreadsheet()
-      .getSheetByName(
-        'Shopping_List'
-      );
+      .getSheetByName('Shopping_List');
 
 
   if (!sheet) {
@@ -456,6 +484,10 @@ function updateItem(
   }
 
 
+  /* -----------------------------------------
+     CLEAN INPUT
+  ----------------------------------------- */
+
   row =
     Number(row);
 
@@ -463,31 +495,32 @@ function updateItem(
   item =
     String(
       item || ''
-    ).trim();
+    )
+      .trim();
 
 
   category =
     String(
       category || ''
-    ).trim();
+    )
+      .trim();
 
 
   link =
     String(
       link || ''
-    ).trim();
+    )
+      .trim();
 
 
   const buy =
     addToBuy === true ||
-    String(
-      addToBuy
-    ).toLowerCase() === 'true';
+    String(addToBuy).toLowerCase() === 'true';
 
 
-  /*
-     Validate row
-  */
+  /* -----------------------------------------
+     VALIDATE ROW
+  ----------------------------------------- */
 
   if (
     row < 2 ||
@@ -506,9 +539,9 @@ function updateItem(
   }
 
 
-  /*
-     Validate item
-  */
+  /* -----------------------------------------
+     VALIDATE ITEM
+  ----------------------------------------- */
 
   if (!item) {
 
@@ -524,10 +557,31 @@ function updateItem(
   }
 
 
-  /*
-     Duplicate check
-     Ignore current row
-  */
+  /* -----------------------------------------
+     VALIDATE CATEGORY
+  ----------------------------------------- */
+
+  if (!category) {
+
+    return {
+
+      success: false,
+
+      message:
+        'Please select a category.'
+
+    };
+
+  }
+
+
+  /* -----------------------------------------
+     DUPLICATE CHECK
+     
+     Check ALL rows in Column A.
+     
+     Ignore the row currently being edited.
+  ----------------------------------------- */
 
   const lastRow =
     sheet.getLastRow();
@@ -546,6 +600,10 @@ function updateItem(
         .getValues();
 
 
+    const normalizedNewItem =
+      item.toLowerCase();
+
+
     for (
       let i = 0;
       i < data.length;
@@ -556,6 +614,10 @@ function updateItem(
         i + 2;
 
 
+      /*
+         Ignore the current item itself
+      */
+
       if (
         actualRow === row
       ) {
@@ -565,17 +627,22 @@ function updateItem(
       }
 
 
-      const existing =
+      const existingItem =
         String(
           data[i][0] || ''
         )
-        .trim()
-        .toLowerCase();
+          .trim()
+          .toLowerCase();
 
+
+      /*
+         Same item name anywhere
+         in the Shopping_List = duplicate
+      */
 
       if (
-        existing ===
-        item.toLowerCase()
+        existingItem ===
+        normalizedNewItem
       ) {
 
         return {
@@ -585,7 +652,7 @@ function updateItem(
           message:
             'Item "' +
             item +
-            '" already exists.'
+            '" already exists in another category or in the Shopping List.'
 
         };
 
@@ -596,9 +663,9 @@ function updateItem(
   }
 
 
-  /*
-     Remember old item name
-  */
+  /* -----------------------------------------
+     REMEMBER OLD ITEM NAME
+  ----------------------------------------- */
 
   const oldItem =
     sheet
@@ -609,11 +676,12 @@ function updateItem(
       .getValue();
 
 
-  /*
-     Update A:D
-
-     E Favorite remains unchanged
-  */
+  /* -----------------------------------------
+     UPDATE A:D
+     
+     E = Favorite
+     remains unchanged
+  ----------------------------------------- */
 
   sheet
     .getRange(
@@ -630,9 +698,9 @@ function updateItem(
     ]]);
 
 
-  /*
-     Synchronize Buy List
-  */
+  /* -----------------------------------------
+     SYNCHRONIZE BUY LIST
+  ----------------------------------------- */
 
   removeFromNextBuy(
     oldItem
@@ -667,7 +735,6 @@ function updateItem(
   };
 
 }
-
 
 /* =========================================================
    DELETE ITEM

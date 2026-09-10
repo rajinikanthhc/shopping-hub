@@ -432,46 +432,73 @@ function selectCategory(category) {
 
 /* =========================================================
    GET CURRENT SORT
-   SUPPORTS DIFFERENT HEADER IDs
 ========================================================= */
 
 function getCurrentSort() {
 
-  const ids = [
-
-    'sortSelect',
-    'globalSort',
-    'categorySort'
-
-  ];
+  const select =
+    document.getElementById('sortSelect');
 
 
-  for (
-    let i = 0;
-    i < ids.length;
-    i++
-  ) {
+  if (!select) {
 
-    const element =
-      document.getElementById(
-        ids[i]
-      );
-
-
-    if (element) {
-
-      return element.value ||
-        'favoriteAsc';
-
-    }
+    return 'favoriteAsc';
 
   }
 
 
+  const value =
+    String(select.value || '')
+      .trim()
+      .toLowerCase();
+
+
+  /*
+     Support the exact values we want
+  */
+
+  if (
+    value === 'itemdesc' ||
+    value === 'desc' ||
+    value === 'ztoa' ||
+    value === 'z-a'
+  ) {
+
+    return 'itemDesc';
+
+  }
+
+
+  if (
+    value === 'buyfirst' ||
+    value === 'buy-first' ||
+    value === 'buy'
+  ) {
+
+    return 'buyFirst';
+
+  }
+
+
+  if (
+    value === 'itemasc' ||
+    value === 'asc' ||
+    value === 'atoz' ||
+    value === 'a-z'
+  ) {
+
+    return 'itemAsc';
+
+  }
+
+
+  /*
+     Default
+  */
+
   return 'favoriteAsc';
 
 }
-
 
 /* =========================================================
    DISPLAY CATEGORY ITEMS
