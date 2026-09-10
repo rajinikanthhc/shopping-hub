@@ -31,7 +31,7 @@ let appLoaded = false;
 
 /* =========================================================
    PAGE LOAD
-   ONE SERVER CALL ONLY
+   ONE INITIAL SERVER CALL
 ========================================================= */
 
 window.addEventListener('load', function () {
@@ -55,109 +55,11 @@ function loadAppData() {
 
     .withSuccessHandler(function (data) {
 
-      data = data || {};
-
-      items =
-        Array.isArray(data.items)
-          ? data.items
-          : [];
-
-      categories =
-        Array.isArray(data.categories)
-          ? data.categories
-          : [];
-
-      categoryData =
-        Array.isArray(data.categoryData)
-          ? data.categoryData
-          : [];
-
-      buyList =
-        Array.isArray(data.buyList)
-          ? data.buyList
-          : [];
-
-
-      /*
-         If categoryData is not supplied,
-         build it from categories.
-      */
-
-      if (
-        categoryData.length === 0 &&
-        categories.length > 0
-      ) {
-
-        categoryData =
-          categories.map(function (name) {
-
-            return {
-
-              category: name,
-
-              icon: '🛒'
-
-            };
-
-          });
-
-      }
-
-
-      /*
-         Make sure categories exist
-         from categoryData too.
-      */
-
-      if (
-        categories.length === 0 &&
-        categoryData.length > 0
-      ) {
-
-        categories =
-          categoryData.map(function (cat) {
-
-            return (
-              cat.category ||
-              cat.name ||
-              ''
-            );
-
-          }).filter(Boolean);
-
-      }
-
-
-      /*
-         Keep current category valid.
-      */
-
-      if (!categoryExists(currentCategory)) {
-
-        currentCategory =
-          categories.length
-            ? categories[0]
-            : 'Grocery';
-
-      }
-
+      setAppData(data);
 
       appLoaded = true;
 
-
-      populateCategoryDropdown();
-
-      updateBuyBadge();
-
-      displayDashboard();
-
-      displayCategoryItems();
-
-      renderBuyList();
-
-      renderSettingsCategories();
-
-      updateCategoryScrollbar();
+      renderEverything();
 
     })
 
@@ -169,7 +71,131 @@ function loadAppData() {
 
 
 /* =========================================================
-   REFRESH EVERYTHING AFTER A SAVE
+   SET APP DATA
+========================================================= */
+
+function setAppData(data) {
+
+  data = data || {};
+
+
+  items =
+    Array.isArray(data.items)
+      ? data.items
+      : [];
+
+
+  categories =
+    Array.isArray(data.categories)
+      ? data.categories
+      : [];
+
+
+  categoryData =
+    Array.isArray(data.categoryData)
+      ? data.categoryData
+      : [];
+
+
+  buyList =
+    Array.isArray(data.buyList)
+      ? data.buyList
+      : [];
+
+
+  /*
+     Build category data if necessary
+  */
+
+  if (
+    categoryData.length === 0 &&
+    categories.length > 0
+  ) {
+
+    categoryData =
+      categories.map(function (name) {
+
+        return {
+          category: name,
+          icon: '🛒'
+        };
+
+      });
+
+  }
+
+
+  /*
+     Build categories if necessary
+  */
+
+  if (
+    categories.length === 0 &&
+    categoryData.length > 0
+  ) {
+
+    categories =
+      categoryData
+
+        .map(function (cat) {
+
+          return (
+            cat.category ||
+            cat.name ||
+            ''
+          );
+
+        })
+
+        .filter(Boolean);
+
+  }
+
+
+  /*
+     Keep current category valid
+  */
+
+  if (!categoryExists(currentCategory)) {
+
+    currentCategory =
+      categories.length
+        ? categories[0]
+        : 'Grocery';
+
+  }
+
+}
+
+
+/* =========================================================
+   RENDER EVERYTHING
+   ALL LOCAL
+========================================================= */
+
+function renderEverything() {
+
+  populateCategoryDropdown();
+
+  updateBuyBadge();
+
+  displayDashboard();
+
+  updateSelectedCategoryHeader();
+
+  displayCategoryItems();
+
+  renderBuyList();
+
+  renderSettingsCategories();
+
+  updateCategoryScrollbar();
+
+}
+
+
+/* =========================================================
+   REFRESH AFTER DATABASE CHANGE
 ========================================================= */
 
 function refreshAppData(callback) {
@@ -178,74 +204,9 @@ function refreshAppData(callback) {
 
     .withSuccessHandler(function (data) {
 
-      data = data || {};
+      setAppData(data);
 
-      items =
-        Array.isArray(data.items)
-          ? data.items
-          : [];
-
-      categories =
-        Array.isArray(data.categories)
-          ? data.categories
-          : [];
-
-      categoryData =
-        Array.isArray(data.categoryData)
-          ? data.categoryData
-          : [];
-
-      buyList =
-        Array.isArray(data.buyList)
-          ? data.buyList
-          : [];
-
-
-      if (
-        categoryData.length === 0 &&
-        categories.length > 0
-      ) {
-
-        categoryData =
-          categories.map(function (name) {
-
-            return {
-
-              category: name,
-
-              icon: '🛒'
-
-            };
-
-          });
-
-      }
-
-
-      if (!categoryExists(currentCategory)) {
-
-        currentCategory =
-          categories.length
-            ? categories[0]
-            : 'Grocery';
-
-      }
-
-
-      populateCategoryDropdown();
-
-      updateBuyBadge();
-
-      displayDashboard();
-
-      displayCategoryItems();
-
-      renderBuyList();
-
-      renderSettingsCategories();
-
-      updateCategoryScrollbar();
-
+      renderEverything();
 
       if (typeof callback === 'function') {
 
@@ -269,7 +230,9 @@ function refreshAppData(callback) {
 function displayDashboard() {
 
   const container =
-    document.getElementById('categoryCards');
+    document.getElementById(
+      'categoryCards'
+    );
 
 
   if (!container) {
@@ -285,9 +248,7 @@ function displayDashboard() {
     container.innerHTML = `
 
       <div class="empty-message">
-
         No categories available.
-
       </div>
 
     `;
@@ -352,24 +313,16 @@ function displayDashboard() {
     card.innerHTML = `
 
       <div class="category-card-icon">
-
         ${escapeHtml(icon)}
-
       </div>
-
 
       <div class="category-card-name">
-
         ${escapeHtml(categoryName)}
-
       </div>
 
-
       <div class="category-card-count">
-
         ${count}
         ${count === 1 ? 'item' : 'items'}
-
       </div>
 
     `;
@@ -404,27 +357,16 @@ function getCategoryColorClass(index) {
   const colors = [
 
     'grocery',
-
     'fruits',
-
     'vegetables',
-
     'cosmetics',
-
     'snacks',
-
     'dairy',
-
     'household',
-
     'personal-care',
-
     'electronics',
-
     'clothing',
-
     'medicine',
-
     'other'
 
   ];
@@ -448,69 +390,10 @@ function selectCategory(category) {
     category;
 
 
-  showOnlyShoppingPage();
+  showOnlyShoppingContent();
 
 
-  const title =
-    document.getElementById(
-      'categoryTitle'
-    );
-
-
-  if (title) {
-
-    title.innerText =
-      category;
-
-  }
-
-
-  const info =
-    categoryData.find(function (cat) {
-
-      const name =
-        cat.category ||
-        cat.name ||
-        '';
-
-      return normalize(name) ===
-        normalize(category);
-
-    });
-
-
-  const icon =
-    document.getElementById(
-      'selectedCategoryIcon'
-    );
-
-
-  if (icon) {
-
-    icon.innerText =
-      info
-        ? (info.icon || '🛒')
-        : '🛒';
-
-  }
-
-
-  const search =
-    document.getElementById(
-      'categorySearch'
-    );
-
-
-  if (search) {
-
-    search.value = '';
-
-    search.placeholder =
-      'Search in ' +
-      category +
-      '...';
-
-  }
+  updateSelectedCategoryHeader();
 
 
   const globalSearch =
@@ -548,8 +431,51 @@ function selectCategory(category) {
 
 
 /* =========================================================
+   GET CURRENT SORT
+   SUPPORTS DIFFERENT HEADER IDs
+========================================================= */
+
+function getCurrentSort() {
+
+  const ids = [
+
+    'sortSelect',
+    'globalSort',
+    'categorySort'
+
+  ];
+
+
+  for (
+    let i = 0;
+    i < ids.length;
+    i++
+  ) {
+
+    const element =
+      document.getElementById(
+        ids[i]
+      );
+
+
+    if (element) {
+
+      return element.value ||
+        'favoriteAsc';
+
+    }
+
+  }
+
+
+  return 'favoriteAsc';
+
+}
+
+
+/* =========================================================
    DISPLAY CATEGORY ITEMS
-   ALL LOCAL
+   FAVORITES ALWAYS FIRST
 ========================================================= */
 
 function displayCategoryItems() {
@@ -565,31 +491,35 @@ function displayCategoryItems() {
   }
 
 
-  const categorySearch =
+  /* -----------------------------------------
+     GLOBAL SEARCH
+  ----------------------------------------- */
+
+  const globalSearch =
     document.getElementById(
-      'categorySearch'
+      'globalSearch'
     );
 
 
   const search =
-    categorySearch
-      ? categorySearch.value
+    globalSearch
+      ? globalSearch.value
           .trim()
           .toLowerCase()
       : '';
 
 
-  const sortSelect =
-    document.getElementById(
-      'categorySort'
-    );
-
+  /* -----------------------------------------
+     SORT
+  ----------------------------------------- */
 
   const sort =
-    sortSelect
-      ? sortSelect.value
-      : 'itemAsc';
+    getCurrentSort();
 
+
+  /* -----------------------------------------
+     FILTER
+  ----------------------------------------- */
 
   let filtered =
     items.filter(function (item) {
@@ -604,6 +534,10 @@ function displayCategoryItems() {
 
         String(item.item || '')
           .toLowerCase()
+          .includes(search) ||
+
+        String(item.category || '')
+          .toLowerCase()
           .includes(search);
 
 
@@ -615,16 +549,55 @@ function displayCategoryItems() {
     });
 
 
-  /*
+  /* =================================================
      SORT
-  */
+
+     RULE:
+     FAVORITES ALWAYS FIRST
+
+     Then:
+     favoriteAsc -> A to Z
+     itemAsc     -> A to Z
+     itemDesc    -> Z to A
+     buyFirst    -> Buy First
+  ================================================= */
 
   filtered.sort(function (a, b) {
 
-    if (sort === 'buyFirst') {
+    const aFavorite =
+      a.favorite === true ||
+      String(a.favorite).toLowerCase() === 'true';
+
+
+    const bFavorite =
+      b.favorite === true ||
+      String(b.favorite).toLowerCase() === 'true';
+
+
+    /*
+       FAVORITES ALWAYS FIRST
+    */
+
+    if (aFavorite !== bFavorite) {
+
+      return aFavorite
+        ? -1
+        : 1;
+
+    }
+
+
+    /*
+       BUY FIRST
+    */
+
+    if (
+      sort === 'buyFirst'
+    ) {
 
       const aBuy =
         isBuyItem(a);
+
 
       const bBuy =
         isBuyItem(b);
@@ -641,7 +614,13 @@ function displayCategoryItems() {
     }
 
 
-    if (sort === 'itemDesc') {
+    /*
+       Z TO A
+    */
+
+    if (
+      sort === 'itemDesc'
+    ) {
 
       return String(b.item || '')
         .localeCompare(
@@ -655,6 +634,10 @@ function displayCategoryItems() {
     }
 
 
+    /*
+       A TO Z
+    */
+
     return String(a.item || '')
       .localeCompare(
         String(b.item || ''),
@@ -667,9 +650,9 @@ function displayCategoryItems() {
   });
 
 
-  /*
+  /* -----------------------------------------
      CATEGORY COUNT
-  */
+  ----------------------------------------- */
 
   const total =
     items.filter(function (item) {
@@ -697,9 +680,9 @@ function displayCategoryItems() {
   }
 
 
-  /*
+  /* -----------------------------------------
      EMPTY
-  */
+  ----------------------------------------- */
 
   if (filtered.length === 0) {
 
@@ -728,9 +711,9 @@ function displayCategoryItems() {
   }
 
 
-  /*
-     TABLE
-  */
+  /* -----------------------------------------
+     BUILD TABLE
+  ----------------------------------------- */
 
   let html = '';
 
@@ -741,14 +724,19 @@ function displayCategoryItems() {
       isBuyItem(item);
 
 
+    const isFavorite =
+      item.favorite === true ||
+      String(item.favorite).toLowerCase() === 'true';
+
+
     const heart =
-      isBuy
+      isFavorite
         ? '♥'
         : '♡';
 
 
     const heartClass =
-      isBuy
+      isFavorite
         ? 'active'
         : '';
 
@@ -779,28 +767,39 @@ function displayCategoryItems() {
 
       <tr>
 
+        <!-- FAVORITE -->
+
         <td>
 
-          <span
-            class="heart ${heartClass}">
+          <button
+            type="button"
+            class="heart-button ${heartClass}"
+            onclick="toggleFavorite(${Number(item.row)})"
+            title="${
+              isFavorite
+                ? 'Remove from Favorites'
+                : 'Add to Favorites'
+            }">
 
             ${heart}
 
-          </span>
+          </button>
 
         </td>
 
+
+        <!-- ITEM -->
 
         <td>
 
           <strong>
-
             ${escapeHtml(item.item)}
-
           </strong>
 
         </td>
 
+
+        <!-- CATEGORY -->
 
         <td>
 
@@ -809,6 +808,8 @@ function displayCategoryItems() {
         </td>
 
 
+        <!-- ONLINE LINK -->
+
         <td>
 
           ${link}
@@ -816,12 +817,16 @@ function displayCategoryItems() {
         </td>
 
 
+        <!-- ADD TO BUY -->
+
         <td>
 
           <button
             type="button"
             class="buy-toggle ${
-              isBuy ? 'active' : ''
+              isBuy
+                ? 'active'
+                : ''
             }"
             onclick="toggleAddToBuy(${Number(item.row)})"
             title="${
@@ -834,6 +839,8 @@ function displayCategoryItems() {
 
         </td>
 
+
+        <!-- EDIT -->
 
         <td>
 
@@ -862,8 +869,122 @@ function displayCategoryItems() {
 
 
 /* =========================================================
-   TOP GLOBAL SEARCH
-   NO SERVER CALL
+   FAVORITE
+========================================================= */
+
+function toggleFavorite(row) {
+
+  const item =
+    items.find(function (x) {
+
+      return Number(x.row) ===
+        Number(row);
+
+    });
+
+
+  if (!item) {
+
+    alert('Item not found.');
+
+    return;
+
+  }
+
+
+  const oldValue =
+    item.favorite === true ||
+    String(item.favorite).toLowerCase() === 'true';
+
+
+  const newValue =
+    !oldValue;
+
+
+  /*
+     Immediate browser update
+  */
+
+  item.favorite =
+    newValue;
+
+
+  /*
+     Favorite immediately moves to top
+  */
+
+  displayCategoryItems();
+
+
+  /*
+     Save to Column E
+  */
+
+  google.script.run
+
+    .withSuccessHandler(function (result) {
+
+      if (
+        result &&
+        result.success === false
+      ) {
+
+        item.favorite =
+          oldValue;
+
+        displayCategoryItems();
+
+        alert(
+          result.message ||
+          'Unable to update Favorite.'
+        );
+
+        return;
+
+      }
+
+
+      /*
+         Use server-confirmed items
+      */
+
+      if (
+        result &&
+        Array.isArray(result.items)
+      ) {
+
+        items =
+          result.items;
+
+      }
+
+
+      displayCategoryItems();
+
+    })
+
+    .withFailureHandler(function (error) {
+
+      /*
+         Roll back if server fails
+      */
+
+      item.favorite =
+        oldValue;
+
+      displayCategoryItems();
+
+      showError(error);
+
+    })
+
+    .toggleFavorite(row);
+
+}
+
+
+/* =========================================================
+   GLOBAL SEARCH
 ========================================================= */
 
 function globalSearchChanged() {
@@ -880,8 +1001,7 @@ function globalSearchChanged() {
 
 
   const value =
-    input.value
-      .trim();
+    input.value.trim();
 
 
   const clearButton =
@@ -902,18 +1022,7 @@ function globalSearchChanged() {
 
   if (!value) {
 
-    const categorySearch =
-      document.getElementById(
-        'categorySearch'
-      );
-
-
-    if (categorySearch) {
-
-      categorySearch.value = '';
-
-    }
-
+    displayDashboard();
 
     displayCategoryItems();
 
@@ -927,7 +1036,7 @@ function globalSearchChanged() {
 
 
   /*
-     First search item
+     First find matching item
   */
 
   const itemMatch =
@@ -955,23 +1064,7 @@ function globalSearchChanged() {
     currentCategory =
       itemMatch.category;
 
-
     updateSelectedCategoryHeader();
-
-
-    const categorySearch =
-      document.getElementById(
-        'categorySearch'
-      );
-
-
-    if (categorySearch) {
-
-      categorySearch.value =
-        search;
-
-    }
-
 
     displayDashboard();
 
@@ -983,10 +1076,7 @@ function globalSearchChanged() {
 
 
   /*
-     Search category itself.
-     This allows searching a newly
-     created category even when it
-     has no items.
+     Search category
   */
 
   const categoryMatch =
@@ -996,6 +1086,7 @@ function globalSearchChanged() {
         cat.category ||
         cat.name ||
         '';
+
 
       return normalize(name)
         .includes(search);
@@ -1008,7 +1099,6 @@ function globalSearchChanged() {
     currentCategory =
       categoryMatch.category ||
       categoryMatch.name;
-
 
     updateSelectedCategoryHeader();
 
@@ -1055,58 +1145,6 @@ function globalSearchChanged() {
 
 
 /* =========================================================
-   UPDATE SELECTED CATEGORY HEADER
-========================================================= */
-
-function updateSelectedCategoryHeader() {
-
-  const title =
-    document.getElementById(
-      'categoryTitle'
-    );
-
-
-  if (title) {
-
-    title.innerText =
-      currentCategory;
-
-  }
-
-
-  const info =
-    categoryData.find(function (cat) {
-
-      const name =
-        cat.category ||
-        cat.name ||
-        '';
-
-      return normalize(name) ===
-        normalize(currentCategory);
-
-    });
-
-
-  const icon =
-    document.getElementById(
-      'selectedCategoryIcon'
-    );
-
-
-  if (icon) {
-
-    icon.innerText =
-      info
-        ? (info.icon || '🛒')
-        : '🛒';
-
-  }
-
-}
-
-
-/* =========================================================
    CLEAR GLOBAL SEARCH
 ========================================================= */
 
@@ -1139,19 +1177,6 @@ function clearGlobalSearch() {
   }
 
 
-  const categorySearch =
-    document.getElementById(
-      'categorySearch'
-    );
-
-
-  if (categorySearch) {
-
-    categorySearch.value = '';
-
-  }
-
-
   displayDashboard();
 
   displayCategoryItems();
@@ -1167,38 +1192,66 @@ function clearGlobalSearch() {
 
 
 /* =========================================================
-   CATEGORY SEARCH CLEAR
-========================================================= */
-
-function clearCategorySearch() {
-
-  const input =
-    document.getElementById(
-      'categorySearch'
-    );
-
-
-  if (!input) {
-    return;
-  }
-
-
-  input.value = '';
-
-  displayCategoryItems();
-
-  input.focus();
-
-}
-
-
-/* =========================================================
-   TOP SORT
+   SORT CHANGED
+   NO SERVER CALL
 ========================================================= */
 
 function sortChanged() {
 
   displayCategoryItems();
+
+}
+
+
+/* =========================================================
+   CATEGORY HEADER
+========================================================= */
+
+function updateSelectedCategoryHeader() {
+
+  const title =
+    document.getElementById(
+      'categoryTitle'
+    );
+
+
+  if (title) {
+
+    title.innerText =
+      currentCategory;
+
+  }
+
+
+  const info =
+    categoryData.find(function (cat) {
+
+      const name =
+        cat.category ||
+        cat.name ||
+        '';
+
+
+      return normalize(name) ===
+        normalize(currentCategory);
+
+    });
+
+
+  const icon =
+    document.getElementById(
+      'selectedCategoryIcon'
+    );
+
+
+  if (icon) {
+
+    icon.innerText =
+      info
+        ? (info.icon || '🛒')
+        : '🛒';
+
+  }
 
 }
 
@@ -1240,7 +1293,7 @@ function scrollCategories(direction) {
 
 
 /* =========================================================
-   SETUP CATEGORY SCROLL
+   CATEGORY SCROLL
 ========================================================= */
 
 function setupCategoryScroll() {
@@ -1607,10 +1660,6 @@ function setupCategoryScrollbarDrag() {
   }
 
 
-  /*
-     Mouse
-  */
-
   track.addEventListener(
     'mousedown',
     startCategoryScrollbarDrag
@@ -1628,10 +1677,6 @@ function setupCategoryScrollbarDrag() {
     stopCategoryScrollbarDrag
   );
 
-
-  /*
-     Touch
-  */
 
   track.addEventListener(
     'touchstart',
@@ -2038,9 +2083,7 @@ function saveItem() {
   }
 
 
-  /*
-     UPDATE
-  */
+  /* UPDATE */
 
   if (row) {
 
@@ -2063,10 +2106,11 @@ function saveItem() {
         }
 
 
-        refreshAppData(function () {
+        currentCategory =
+          category;
 
-          currentCategory =
-            category;
+
+        refreshAppData(function () {
 
           closeItemForm();
 
@@ -2090,9 +2134,7 @@ function saveItem() {
   }
 
 
-  /*
-     ADD
-  */
+  /* ADD */
 
   google.script.run
 
@@ -2242,7 +2284,6 @@ function closeItemForm() {
 
   showOnlyShoppingContent();
 
-
   displayDashboard();
 
   displayCategoryItems();
@@ -2251,15 +2292,10 @@ function closeItemForm() {
 
 
 /* =========================================================
-   TOGGLE BUY LIST
+   TOGGLE BUY
 ========================================================= */
 
 function toggleAddToBuy(row) {
-
-  /*
-     Immediately update browser UI.
-     Server is updated in background.
-  */
 
   const item =
     items.find(function (x) {
@@ -2283,10 +2319,6 @@ function toggleAddToBuy(row) {
     !oldValue;
 
 
-  /*
-     Optimistic local update
-  */
-
   item.addToBuy =
     newValue;
 
@@ -2307,11 +2339,6 @@ function toggleAddToBuy(row) {
   google.script.run
 
     .withSuccessHandler(function (result) {
-
-      /*
-         If backend returns complete items,
-         use them.
-      */
 
       if (
         Array.isArray(result)
@@ -2347,10 +2374,6 @@ function toggleAddToBuy(row) {
 
     .withFailureHandler(function (error) {
 
-      /*
-         Roll back if server fails.
-      */
-
       item.addToBuy =
         oldValue;
 
@@ -2376,7 +2399,7 @@ function toggleAddToBuy(row) {
 
 
 /* =========================================================
-   BUILD BUY LIST FROM LOCAL ITEMS
+   BUILD BUY LIST
 ========================================================= */
 
 function updateBuyListFromItems() {
@@ -2393,7 +2416,6 @@ function updateBuyListFromItems() {
 
 /* =========================================================
    SHOW BUY LIST
-   NO SERVER CALL
 ========================================================= */
 
 function showBuyList() {
@@ -2512,29 +2534,18 @@ function renderBuyList() {
       <tr>
 
         <td>
-
           <strong>
-
             ${escapeHtml(item.item)}
-
           </strong>
-
         </td>
 
-
         <td>
-
           ${escapeHtml(item.category)}
-
         </td>
-
 
         <td>
-
           ${link}
-
         </td>
-
 
         <td>
 
@@ -2581,10 +2592,6 @@ function finishBuying(row) {
     return;
   }
 
-
-  /*
-     Optimistic update
-  */
 
   item.addToBuy =
     false;
@@ -2642,11 +2649,6 @@ function finishBuying(row) {
 
     .withFailureHandler(function (error) {
 
-      /*
-         Restore item to Buy List
-         if server failed.
-      */
-
       item.addToBuy =
         true;
 
@@ -2701,7 +2703,6 @@ function updateBuyBadge() {
 
 /* =========================================================
    SETTINGS
-   NO SERVER CALL WHEN OPENING
 ========================================================= */
 
 function showSettings() {
@@ -2737,9 +2738,7 @@ function renderSettingsCategories() {
     container.innerHTML = `
 
       <div class="empty-message">
-
         No categories added.
-
       </div>
 
     `;
@@ -2772,36 +2771,21 @@ function renderSettingsCategories() {
 
     html += `
 
-      <div
-        class="settings-category">
+      <div class="settings-category">
 
+        <div class="settings-category-info">
 
-        <div
-          class="settings-category-info">
-
-
-          <span
-            class="settings-category-icon">
-
+          <span class="settings-category-icon">
             ${escapeHtml(icon)}
-
           </span>
 
-
-          <span
-            class="settings-category-name">
-
+          <span class="settings-category-name">
             ${escapeHtml(name)}
-
           </span>
-
 
         </div>
 
-
-        <div
-          class="settings-category-actions">
-
+        <div class="settings-category-actions">
 
           <button
             type="button"
@@ -2812,7 +2796,6 @@ function renderSettingsCategories() {
 
           </button>
 
-
           <button
             type="button"
             class="delete-button"
@@ -2822,9 +2805,7 @@ function renderSettingsCategories() {
 
           </button>
 
-
         </div>
-
 
       </div>
 
@@ -2840,7 +2821,7 @@ function renderSettingsCategories() {
 
 
 /* =========================================================
-   ADD CATEGORY
+   ADD / UPDATE CATEGORY
 ========================================================= */
 
 function addNewCategory() {
@@ -2890,9 +2871,14 @@ function addNewCategory() {
   }
 
 
-  /*
-     Prevent duplicate category
-  */
+  const editingCategory =
+    nameField
+      ? (
+          nameField.dataset.editingCategory ||
+          ''
+        )
+      : '';
+
 
   const duplicate =
     categories.some(function (name) {
@@ -2901,15 +2887,6 @@ function addNewCategory() {
         normalize(category);
 
     });
-
-
-  const editingCategory =
-    nameField
-      ? (
-          nameField.dataset.editingCategory ||
-          ''
-        )
-      : '';
 
 
   if (
@@ -2926,9 +2903,7 @@ function addNewCategory() {
   }
 
 
-  /*
-     UPDATE CATEGORY
-  */
+  /* UPDATE */
 
   if (editingCategory) {
 
@@ -2980,9 +2955,7 @@ function addNewCategory() {
   }
 
 
-  /*
-     ADD CATEGORY
-  */
+  /* ADD */
 
   google.script.run
 
@@ -3008,16 +2981,12 @@ function addNewCategory() {
 
 
       if (nameField) {
-
         nameField.value = '';
-
       }
 
 
       if (iconField) {
-
         iconField.value = '';
-
       }
 
 
@@ -3031,16 +3000,7 @@ function addNewCategory() {
 
       refreshAppData(function () {
 
-        /*
-           Return to dashboard
-        */
-
         showDashboard();
-
-
-        /*
-           Find and show new card
-        */
 
         setTimeout(function () {
 
@@ -3220,10 +3180,6 @@ function cancelCategoryEdit() {
 
 function deleteCategoryItem(category) {
 
-  /*
-     Prevent deleting category if items exist
-  */
-
   const categoryItems =
     items.filter(function (item) {
 
@@ -3256,9 +3212,7 @@ function deleteCategoryItem(category) {
 
 
   if (!confirm(message)) {
-
     return;
-
   }
 
 
@@ -3280,11 +3234,6 @@ function deleteCategoryItem(category) {
 
       }
 
-
-      /*
-         If deleting current category,
-         select another category.
-      */
 
       if (
         normalize(currentCategory) ===
@@ -3467,7 +3416,6 @@ function populateCategoryDropdown() {
 
 /* =========================================================
    SHOW DASHBOARD
-   NO SERVER CALL
 ========================================================= */
 
 function showDashboard() {
@@ -3541,15 +3489,15 @@ function showOnlyShoppingContent() {
   }
 
 
-  const buyList =
+  const buyListView =
     document.getElementById(
       'buyListView'
     );
 
 
-  if (buyList) {
+  if (buyListView) {
 
-    buyList.style.display =
+    buyListView.style.display =
       'none';
 
   }
@@ -3647,15 +3595,15 @@ function showOnlyItemForm() {
   }
 
 
-  const buyList =
+  const buyListView =
     document.getElementById(
       'buyListView'
     );
 
 
-  if (buyList) {
+  if (buyListView) {
 
-    buyList.style.display =
+    buyListView.style.display =
       'none';
 
   }
@@ -3697,15 +3645,30 @@ function showOnlySettings() {
   }
 
 
-  const buyList =
+  const settings =
+    document.getElementById(
+      'settingsPage'
+    );
+
+
+  if (settings) {
+
+    settings.classList.add(
+      'active'
+    );
+
+  }
+
+
+  const buyListView =
     document.getElementById(
       'buyListView'
     );
 
 
-  if (buyList) {
+  if (buyListView) {
 
-    buyList.style.display =
+    buyListView.style.display =
       'none';
 
   }
@@ -3724,42 +3687,32 @@ function showOnlySettings() {
 
   }
 
-
-  const settings =
-    document.getElementById(
-      'settingsPage'
-    );
-
-
-  if (settings) {
-
-    settings.classList.add(
-      'active'
-    );
-
-  }
-
 }
 
 
 /* =========================================================
-   CHECK BUY ITEM
+   BUY CHECK
 ========================================================= */
 
 function isBuyItem(item) {
 
   return (
+
     item.addToBuy === true ||
+
     item.addToBuy === 'true' ||
+
     item.buy === true ||
+
     item.buy === 'true'
+
   );
 
 }
 
 
 /* =========================================================
-   CHECK CATEGORY
+   CATEGORY CHECK
 ========================================================= */
 
 function categoryExists(category) {
@@ -3781,10 +3734,12 @@ function categoryExists(category) {
 function normalize(value) {
 
   return String(
+
     value === undefined ||
     value === null
       ? ''
       : value
+
   )
 
     .trim()

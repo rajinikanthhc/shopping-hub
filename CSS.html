@@ -1486,4 +1486,28 @@ tr:hover td {
   user-select: none;
 }
 
+.heart-button {
+  border: none;
+  background: transparent;
+  padding: 4px 8px;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  color: #111;
+  transition: transform 0.15s ease;
+}
+
+.heart-button:hover {
+  transform: scale(1.15);
+}
+
+.heart-button.active {
+  color: #ff2d55;
+}
+
+.heart-button:active {
+  transform: scale(0.95);
+}
+
 </style>
