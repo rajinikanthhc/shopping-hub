@@ -1,58 +1,126 @@
-<div id="settingsPage" class="settings-page">
+<section
+  id="settingsPage"
+  class="settings-page">
 
-  <div class="card">
+
+  <!-- =================================
+       SETTINGS CARD
+  ================================== -->
+
+  <div class="settings-card">
+
+
+    <!-- =================================
+         HEADER
+    ================================== -->
 
     <div class="settings-header">
 
-      <h2>
-        ⚙️ Settings
-      </h2>
+
+      <div>
+
+        <h2>
+          ⚙️ Settings
+        </h2>
+
+        <div class="category-subtitle">
+          Manage shopping categories
+        </div>
+
+      </div>
+
+
+      <!-- BACK TO DASHBOARD -->
 
       <button
         type="button"
-        class="secondary-button"
-        onclick="showShopping()">
-        ← Back to Shopping
+        class="back-dashboard-button"
+        onclick="showDashboard()">
+
+        ← Dashboard
+
       </button>
+
 
     </div>
 
 
-    <!-- ================================
-         CATEGORY ADD
-    ================================= -->
 
-    <div class="category-input">
+    <!-- =================================
+         ADD NEW CATEGORY
+    ================================== -->
+
+    <div class="category-input-row">
+
+
+      <!-- CATEGORY NAME -->
 
       <input
         type="text"
         id="newCategory"
         placeholder="Enter new category">
 
+
+      <!-- CATEGORY ICON -->
+
+      <input
+        type="text"
+        id="newCategoryIcon"
+        placeholder="Icon"
+        maxlength="4"
+        class="category-icon-input">
+
+
+      <!-- ADD BUTTON -->
+
       <button
         type="button"
-        class="primary-button"
+        class="save-button"
         onclick="addNewCategory()">
-        Add Category
+
+        ＋ Add Category
+
       </button>
+
 
     </div>
 
 
-    <!-- ================================
+
+    <!-- =================================
+         HELP TEXT
+    ================================== -->
+
+    <div
+      class="category-help">
+
+      Example:
+      <strong>Bakery</strong>
+      🍞
+
+      &nbsp; or &nbsp;
+
+      <strong>Beverages</strong>
+      🥤
+
+    </div>
+
+
+
+    <!-- =================================
          CATEGORY LIST
-    ================================= -->
+    ================================== -->
 
-    <ul
+    <div
       id="categoryList"
-      class="category-list">
+      class="settings-category-list">
 
-      <li>
-        Loading...
-      </li>
+      <!-- Categories loaded by JavaScript -->
 
-    </ul>
+    </div>
+
 
   </div>
 
-</div>
+
+</section>

@@ -1,42 +1,139 @@
-<div class="header">
+<header class="header">
 
-  <div class="header-left">
+  <!-- =================================
+       BRAND
+  ================================== -->
 
-    <h1>🛒 Shopping Hub</h1>
+  <div class="brand">
 
-    <div class="subtitle">
-      My Personal Shopping List
+    <div class="brand-icon">
+      🛒
+    </div>
+
+    <div class="brand-text">
+
+      <h1>
+        Shopping Hub
+      </h1>
+
+      <div class="subtitle">
+        My Personal Shopping List
+      </div>
+
     </div>
 
   </div>
 
 
-  <div class="header-buttons">
+  <!-- =================================
+       HEADER ACTIONS
+  ================================== -->
+
+  <div class="header-actions">
+
+
+    <!-- =================================
+         BUY LIST
+    ================================== -->
 
     <button
       type="button"
-      onclick="showAddItem()">
-      ➕ Add
+      class="buy-list-top-button"
+      onclick="showBuyList()">
+
+      🛒
+
+      <span>
+        Buy List
+      </span>
+
+      <span
+        id="buyListBadge"
+        class="buy-badge">
+
+        0
+
+      </span>
+
     </button>
 
-    <button
-      type="button"
-      onclick="focusSearch()">
-      🔎 Search
-    </button>
+
+    <!-- =================================
+         GLOBAL SEARCH
+    ================================== -->
+
+    <div class="global-search">
+
+      <span class="search-icon">
+        🔍
+      </span>
+
+      <input
+        type="text"
+        id="globalSearch"
+        placeholder="Search item or category..."
+        oninput="globalSearchChanged()">
+
+
+      <button
+        type="button"
+        class="clear-global-search"
+        id="clearGlobalSearch"
+        onclick="clearGlobalSearch()">
+
+        ✕
+
+      </button>
+
+    </div>
+
+
+    <!-- =================================
+         SORT
+    ================================== -->
+
+    <select
+      id="globalSort"
+      class="top-sort"
+      onchange="globalSortChanged()">
+
+      <option value="itemAsc">
+        🔽 Sort
+      </option>
+
+      <option value="itemAsc">
+        Item A → Z
+      </option>
+
+      <option value="itemDesc">
+        Item Z → A
+      </option>
+
+      <option value="buyFirst">
+        Buy List First
+      </option>
+
+    </select>
+
+
+    <!-- =================================
+         SETTINGS
+    ================================== -->
 
     <button
       type="button"
-      onclick="showSortOptions()">
-      🔽 Sort
-    </button>
-
-    <button
-      type="button"
+      class="settings-top-button"
       onclick="showSettings()">
-      ⚙️ Settings
+
+      ⚙️
+
+      <span>
+        Settings
+      </span>
+
     </button>
+
 
   </div>
 
-</div>
+</header>

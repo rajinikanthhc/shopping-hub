@@ -1,289 +1,612 @@
-<div id="shoppingPage" class="shopping-page">
+<div
+  id="shoppingPage"
+  class="shopping-page">
 
-  <div class="card">
 
-    <!-- ================================
-         TOOLBAR
-    ================================= -->
+  <!-- =================================
+       CATEGORY DASHBOARD
+  ================================== -->
 
-    <div class="toolbar">
+  <section class="dashboard-section">
 
-      <div class="search-box">
 
-        <input
-          type="text"
-          id="search"
-          placeholder="Search item or category..."
-          onkeyup="displayItems()">
+    <div class="category-carousel">
 
-        <button
-          type="button"
-          class="clear-search"
-          onclick="clearSearch()">
-          ✕
-        </button>
+
+      <button
+        type="button"
+        class="carousel-arrow left"
+        onclick="scrollCategories(-1)">
+
+        ‹
+
+      </button>
+
+
+      <div
+        id="categoryCards"
+        class="category-cards">
+
+        <!-- Categories loaded by JavaScript -->
 
       </div>
 
 
-      <select
-        id="categoryFilter"
-        class="category-filter"
-        onchange="displayItems()">
+      <button
+        type="button"
+        class="carousel-arrow right"
+        onclick="scrollCategories(1)">
 
-        <option value="">
-          All Categories
-        </option>
+        ›
 
-      </select>
+      </button>
+
 
     </div>
 
 
-    <!-- ================================
-         ADD / EDIT FORM
-    ================================= -->
+    <!-- CATEGORY SCROLL BAR -->
 
     <div
-      id="itemForm"
-      class="add-form">
+      class="category-scrollbar"
+      id="categoryScrollbar">
+
+      <div
+        class="category-scroll-track"
+        id="categoryScrollTrack">
+
+      </div>
+
+    </div>
+
+  </section>
+
+
+
+  <!-- =================================
+       CATEGORY CONTENT
+  ================================== -->
+
+  <section
+    id="categoryContent"
+    class="category-content">
+
+
+    <!-- CATEGORY HEADER -->
+
+    <div class="category-content-header">
+
+
+      <div class="selected-category">
+
+
+        <div
+          id="selectedCategoryIcon"
+          class="selected-category-icon">
+
+          🛒
+
+        </div>
+
+
+        <div>
+
+          <h2
+            id="categoryTitle">
+
+            Grocery
+
+          </h2>
+
+
+          <div
+            id="categoryCount"
+            class="category-subtitle">
+
+            0 items in this category
+
+          </div>
+
+        </div>
+
+
+      </div>
+
+
+
+      <!-- ADD ITEM -->
+
+      <button
+        type="button"
+        class="add-item-button"
+        onclick="showAddItem()">
+
+        <span>＋</span>
+
+        Add Item
+
+      </button>
+
+
+    </div>
+
+
+
+    <!-- =================================
+         HIDDEN COMPATIBILITY CONTROLS
+         
+         These are intentionally hidden.
+         They prevent existing JavaScript
+         from breaking if it still refers
+         to categorySearch/categorySort.
+    ================================== -->
+
+    <input
+      type="hidden"
+      id="categorySearch"
+      value="">
+
+
+    <select
+      id="categorySort"
+      style="display:none;">
+
+      <option value="itemAsc">
+        Sort by: Item A → Z
+      </option>
+
+      <option value="itemDesc">
+        Sort by: Item Z → A
+      </option>
+
+      <option value="buyFirst">
+        Sort by: Buy List First
+      </option>
+
+    </select>
+
+
+
+    <!-- =================================
+         ITEM TABLE
+    ================================== -->
+
+    <div class="table-card">
+
+
+      <div class="table-wrapper">
+
+
+        <table>
+
+
+          <thead>
+
+            <tr>
+
+
+              <!-- FAVORITE -->
+
+              <th class="heart-column">
+
+                ♥
+
+              </th>
+
+
+              <!-- ITEM -->
+
+              <th>
+
+                Item
+
+              </th>
+
+
+              <!-- CATEGORY -->
+
+              <th>
+
+                Category
+
+              </th>
+
+
+              <!-- LINK -->
+
+              <th>
+
+                Online Link
+
+              </th>
+
+
+              <!-- BUY -->
+
+              <th class="buy-column">
+
+                Add to buy
+
+              </th>
+
+
+              <!-- EDIT -->
+
+              <th class="edit-column">
+
+                Edit
+
+              </th>
+
+
+            </tr>
+
+          </thead>
+
+
+
+          <tbody
+            id="categoryTableBody">
+
+            <!-- Items loaded by JavaScript -->
+
+          </tbody>
+
+
+        </table>
+
+
+      </div>
+
+
+    </div>
+
+
+  </section>
+
+
+
+  <!-- =================================
+       BUY LIST VIEW
+  ================================== -->
+
+  <section
+    id="buyListView"
+    class="buy-list-view"
+    style="display:none;">
+
+
+    <!-- BUY LIST HEADER -->
+
+    <div class="category-content-header">
+
+
+      <div class="selected-category">
+
+
+        <div
+          class="selected-category-icon">
+
+          🛒
+
+        </div>
+
+
+        <div>
+
+
+          <h2>
+
+            Buy List
+
+          </h2>
+
+
+          <div
+            id="buyListCount"
+            class="category-subtitle">
+
+            0 items
+
+          </div>
+
+
+        </div>
+
+
+      </div>
+
+
+
+      <!-- BACK TO DASHBOARD -->
+
+      <button
+        type="button"
+        class="back-dashboard-button"
+        onclick="showDashboard()">
+
+        ← Dashboard
+
+      </button>
+
+
+    </div>
+
+
+
+    <!-- =================================
+         BUY LIST TABLE
+    ================================== -->
+
+    <div class="table-card">
+
+
+      <div class="table-wrapper">
+
+
+        <table>
+
+
+          <thead>
+
+            <tr>
+
+
+              <th>
+
+                Item
+
+              </th>
+
+
+              <th>
+
+                Category
+
+              </th>
+
+
+              <th>
+
+                Online Link
+
+              </th>
+
+
+              <th>
+
+                Bought
+
+              </th>
+
+
+            </tr>
+
+          </thead>
+
+
+
+          <tbody
+            id="buyListTableBody">
+
+            <!-- Buy list loaded by JavaScript -->
+
+          </tbody>
+
+
+        </table>
+
+
+      </div>
+
+
+    </div>
+
+
+  </section>
+
+
+
+  <!-- =================================
+       ADD / EDIT FORM
+  ================================== -->
+
+  <section
+    id="itemForm"
+    class="item-form"
+    style="display:none;">
+
+
+    <!-- BACK -->
+
+    <button
+      type="button"
+      class="back-dashboard-button"
+      onclick="closeItemForm()">
+
+      ← Dashboard
+
+    </button>
+
+
+
+    <div class="form-card">
+
+
+      <!-- FORM TITLE -->
 
       <h2 id="formTitle">
+
         Add Item
+
       </h2>
 
+
+
+      <!-- EDIT ROW -->
 
       <input
         type="hidden"
         id="editRow">
 
 
+
+      <!-- =================================
+           ITEM
+      ================================== -->
+
       <div class="form-group">
 
+
         <label>
+
           Item
+
         </label>
+
 
         <input
           type="text"
           id="itemField"
-          placeholder="Item name">
+          placeholder="Example: Cooking Oil">
+
 
       </div>
 
 
+
+      <!-- =================================
+           CATEGORY
+      ================================== -->
+
       <div class="form-group">
 
+
         <label>
+
           Category
+
         </label>
 
-        <select id="categoryField">
+
+        <select
+          id="categoryField">
+
 
           <option value="">
+
             Select Category
+
           </option>
+
 
         </select>
 
-      </div>
-
-
-      <div class="form-group">
-
-        <label>
-          Quantity
-        </label>
-
-        <input
-          type="text"
-          id="quantityField"
-          placeholder="Quantity">
 
       </div>
 
 
-      <div class="form-group">
 
-        <label>
-          Last Purchase Price
-        </label>
-
-        <input
-          type="number"
-          id="priceField"
-          placeholder="Price"
-          step="0.01">
-
-      </div>
-
+      <!-- =================================
+           ONLINE LINK
+      ================================== -->
 
       <div class="form-group">
 
+
         <label>
+
           Online Link
+
         </label>
+
 
         <input
           type="url"
           id="linkField"
-          placeholder="https://...">
+          placeholder="Paste Amazon / Flipkart / other link">
+
 
       </div>
 
 
-      <div class="form-buttons">
+
+      <!-- =================================
+           ADD TO BUY
+      ================================== -->
+
+      <label class="buy-check">
+
+
+        <input
+          type="checkbox"
+          id="addToBuyField">
+
+
+        <span>
+
+          Add to Buy List
+
+        </span>
+
+
+      </label>
+
+
+
+      <!-- =================================
+           FORM BUTTONS
+      ================================== -->
+
+      <div class="form-actions">
+
+
+        <!-- SAVE -->
 
         <button
           type="button"
-          class="primary-button"
+          class="save-button"
           onclick="saveItem()">
-          Save
+
+          Save Item
+
         </button>
+
+
+
+        <!-- CANCEL -->
 
         <button
           type="button"
-          class="secondary-button"
-          onclick="cancelItemForm()">
+          class="cancel-button"
+          onclick="closeItemForm()">
+
           Cancel
+
         </button>
+
+
+
+        <!-- DELETE -->
 
         <button
           type="button"
           id="deleteItemButton"
-          class="secondary-button delete-button"
-          onclick="deleteCurrentItem()"
-          style="display:none;">
-          Delete
+          class="delete-button"
+          onclick="deleteCurrentItem()">
+
+          🗑️ Delete
+
         </button>
+
 
       </div>
 
-    </div>
-
-
-    <!-- ================================
-         SORT OPTIONS
-    ================================= -->
-
-    <div
-      id="sortOptions"
-      style="display:none; margin-bottom:15px;">
-
-      <select
-        id="sortSelect"
-        onchange="displayItems()">
-
-        <option value="itemAsc">
-          Item A → Z
-        </option>
-
-        <option value="categoryAsc">
-          Category A → Z
-        </option>
-
-        <option value="priceAsc">
-          Price Low → High
-        </option>
-
-        <option value="priceDesc">
-          Price High → Low
-        </option>
-
-      </select>
 
     </div>
 
 
-    <!-- ================================
-         SHOPPING LIST
-    ================================= -->
+  </section>
 
-    <div class="table-wrapper">
-
-      <table>
-
-        <thead>
-
-          <tr>
-
-            <th>
-              ♥
-            </th>
-
-            <th>
-              ID
-            </th>
-
-            <th>
-              Item
-            </th>
-
-            <th>
-              Category
-            </th>
-
-            <th>
-              Quantity
-            </th>
-
-            <th>
-              Last Price
-            </th>
-
-            <th>
-              Link
-            </th>
-
-            <th>
-              Edit
-            </th>
-
-          </tr>
-
-        </thead>
-
-
-        <tbody id="itemsTableBody">
-
-          <tr>
-
-            <td
-              colspan="8"
-              class="empty-message">
-
-              Loading...
-
-            </td>
-
-          </tr>
-
-        </tbody>
-
-      </table>
-
-    </div>
-
-  </div>
-
-
-  <!-- ================================
-       NEXT BUY
-  ================================= -->
-
-  <div
-    id="nextBuySection"
-    class="card next-buy"
-    style="display:none;">
-
-    <h2>
-      ❤️ Next Buy
-    </h2>
-
-    <div
-      id="nextBuyList">
-    </div>
-
-  </div>
 
 </div>
