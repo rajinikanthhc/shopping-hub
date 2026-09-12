@@ -167,6 +167,38 @@ function setAppData(data) {
 
 }
 
+/* =========================================================
+   OPEN GOOGLE SHEET
+========================================================= */
+
+function openSheet() {
+
+  google.script.run
+
+    .withSuccessHandler(function (url) {
+
+      if (!url) {
+
+        alert(
+          'Unable to open Google Sheet.'
+        );
+
+        return;
+
+      }
+
+      window.open(
+        url,
+        '_blank'
+      );
+
+    })
+
+    .withFailureHandler(showError)
+
+    .getSpreadsheetUrl();
+
+}
 
 /* =========================================================
    RENDER EVERYTHING

@@ -1896,3 +1896,26 @@ function deleteCategory(
   };
 
 }
+
+/* =========================================================
+   GET SPREADSHEET URL
+========================================================= */
+
+function getSpreadsheetUrl() {
+
+  const spreadsheet =
+    SpreadsheetApp.getActiveSpreadsheet();
+
+
+  if (!spreadsheet) {
+
+    throw new Error(
+      'Spreadsheet not found.'
+    );
+
+  }
+
+
+  return spreadsheet.getUrl();
+
+}
