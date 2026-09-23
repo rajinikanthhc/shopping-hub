@@ -1,1921 +1,444 @@
 /* =========================================================
    SHOPPING HUB - CODE.GS
-   CURRENT SHEET STRUCTURE
 
    Shopping_List
    A = Item
    B = Category
    C = Online Link
-   D = Add to buy
-   E = Favorite
+   D = Notes
+   E = Add to buy
+   F = Favorite
 
    Settings
    A = Category
    B = Icon
 
-   Next_Buy
-   A = Item
-========================================================= */
-
-
-/* =========================================================
-   WEB APP
+   Buy List is derived directly from Shopping_List column E.
+   No ID column and no Next_Buy sheet are required.
 ========================================================= */
 
 function doGet() {
-
   return HtmlService
     .createTemplateFromFile('Index')
     .evaluate()
     .setTitle('Shopping Hub')
-    .setXFrameOptionsMode(
-      HtmlService.XFrameOptionsMode.ALLOWALL
-    );
-
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
-
-
-/* =========================================================
-   INCLUDE HTML FILES
-========================================================= */
 
 function include(filename) {
-
-  return HtmlService
-    .createHtmlOutputFromFile(filename)
-    .getContent();
-
+  return HtmlService.createHtmlOutputFromFile(filename).getContent();
 }
 
-
 /* =========================================================
-   LOAD EVERYTHING ON APP START
+   APP DATA - ONE INITIAL LOAD
 ========================================================= */
-
 function getAppData() {
+  const categoryData = getCategoryData();
+  const items = getItems();
 
   return {
-
-    items: getItems(),
-
-    categories: getCategories(),
-
-    categoryData: getCategoryData(),
-
-    buyList: getNextBuy()
-
+    items: items,
+    categories: categoryData.map(function (x) { return x.category; }),
+    categoryData: categoryData,
+    buyList: items.filter(isBuyValue_)
   };
-
 }
 
-
 /* =========================================================
-   GET SHOPPING ITEMS
+   SHOPPING ITEMS
 ========================================================= */
-
 function getItems() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('Shopping_List');
 
-  const ss =
-    SpreadsheetApp.getActiveSpreadsheet();
+  if (!sheet || sheet.getLastRow() < 2) return [];
 
-  const sheet =
-    ss.getSheetByName('Shopping_List');
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, 6).getValues();
 
-
-  if (!sheet) {
-    return [];
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-    return [];
-  }
-
-
-  /*
-     A:E
-
-     A Item
-     B Category
-     C Online Link
-     D Add to buy
-     E Favorite
-  */
-
-  const data =
-    sheet
-      .getRange(
-        2,
-        1,
-        lastRow - 1,
-        5
-      )
-      .getValues();
-
-
-  return data
-
-    .map(function(row, index) {
-
-      return {
-
-        /*
-           Actual Google Sheet row.
-           This is used for editing/toggling.
-        */
-
-        row:
-          index + 2,
-
-
-        /*
-           Keep an ID property for frontend
-           compatibility.
-        */
-
-        id:
-          'SH' +
-          String(index + 1)
-            .padStart(4, '0'),
-
-
-        item:
-          String(
-            row[0] || ''
-          ).trim(),
-
-
-        category:
-          String(
-            row[1] || ''
-          ).trim(),
-
-
-        link:
-          String(
-            row[2] || ''
-          ).trim(),
-
-
-        addToBuy:
-          row[3] === true ||
-          String(
-            row[3]
-          ).toLowerCase() === 'true',
-
-
-        favorite:
-          row[4] === true ||
-          String(
-            row[4]
-          ).toLowerCase() === 'true'
-
-
-      };
-
-    })
-
-
-    .filter(function(item) {
-
-      return item.item !== '';
-
-    });
-
+  return values.map(function (row, index) {
+    return {
+      row: index + 2,
+      item: String(row[0] == null ? '' : row[0]).trim(),
+      category: String(row[1] == null ? '' : row[1]).trim(),
+      link: String(row[2] == null ? '' : row[2]).trim(),
+      notes: String(row[3] == null ? '' : row[3]).trim(),
+      addToBuy: isBuyValue_(row[4]),
+      favorite: isTrueValue_(row[5])
+    };
+  }).filter(function (item) {
+    return item.item !== '';
+  });
 }
-
-
-/* =========================================================
-   GENERATE LOWEST AVAILABLE ID
-   KEPT FOR FRONTEND COMPATIBILITY
-========================================================= */
-
-function generateItemId() {
-
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Shopping_List'
-      );
-
-
-  if (!sheet) {
-    return 'SH0001';
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-    return 'SH0001';
-  }
-
-
-  /*
-     Since the current sheet does not store IDs,
-     generate the next ID from the number of
-     existing rows.
-  */
-
-  return (
-    'SH' +
-    String(lastRow)
-      .padStart(4, '0')
-  );
-
-}
-
 
 /* =========================================================
    ADD ITEM
-   ONE ITEM NAME CAN EXIST ONLY ONCE
-   ACROSS ALL CATEGORIES
 ========================================================= */
+function addItem(item, category, link, notes, addToBuy) {
+  const sheet = getShoppingSheet_();
+  if (!sheet) return fail_('Shopping_List sheet not found.');
 
-function addItem(
-  item,
-  category,
-  link,
-  addToBuy
-) {
+  item = clean_(item);
+  category = clean_(category);
+  link = clean_(link);
+  notes = clean_(notes);
+  addToBuy = isTrueValue_(addToBuy);
 
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName('Shopping_List');
+  if (!item) return fail_('Please enter item name.');
+  if (!category) return fail_('Please select category.');
 
-
-  if (!sheet) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Shopping_List sheet not found.'
-
-    };
-
+  if (!categoryExists_(category)) {
+    return fail_('Selected category does not exist.');
   }
 
-
-  /* -----------------------------------------
-     CLEAN INPUT
-  ----------------------------------------- */
-
-  item =
-    String(
-      item || ''
-    )
-      .trim();
-
-
-  category =
-    String(
-      category || ''
-    )
-      .trim();
-
-
-  link =
-    String(
-      link || ''
-    )
-      .trim();
-
-
-  const buy =
-    addToBuy === true ||
-    String(addToBuy).toLowerCase() === 'true';
-
-
-  /* -----------------------------------------
-     VALIDATION
-  ----------------------------------------- */
-
-  if (!item) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Please enter an item name.'
-
-    };
-
+  if (itemExists_(item, 0)) {
+    return fail_('Item "' + item + '" already exists. An item can be used only once across the Shopping List.');
   }
 
-
-  if (!category) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Please select a category.'
-
-    };
-
-  }
-
-
-  /* -----------------------------------------
-     DUPLICATE CHECK
-     
-     IMPORTANT:
-     Check COLUMN A = Item
-     
-     This checks the ENTIRE Shopping_List,
-     regardless of category.
-  ----------------------------------------- */
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow >= 2) {
-
-    const existingItems =
-      sheet
-        .getRange(
-          2,
-          1,
-          lastRow - 1,
-          1
-        )
-        .getValues()
-        .flat();
-
-
-    const normalizedNewItem =
-      item.toLowerCase();
-
-
-    const duplicate =
-      existingItems.some(
-        function(existingItem) {
-
-          return String(
-            existingItem || ''
-          )
-            .trim()
-            .toLowerCase() ===
-          normalizedNewItem;
-
-        }
-      );
-
-
-    if (duplicate) {
-
-      return {
-
-        success: false,
-
-        message:
-          'Item "' +
-          item +
-          '" already exists in another category or in the Shopping List.'
-
-      };
-
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    // Check once more after locking.
+    if (itemExists_(item, 0)) {
+      return fail_('Item "' + item + '" already exists. An item can be used only once across the Shopping List.');
     }
 
+    sheet.appendRow([item, category, link, notes, addToBuy, false]);
+  } finally {
+    lock.releaseLock();
   }
 
-
-  /* -----------------------------------------
-     ADD ROW
-     
-     A = Item
-     B = Category
-     C = Online Link
-     D = Add to buy
-     E = Favorite
-  ----------------------------------------- */
-
-  sheet.appendRow([
-
-    item,
-
-    category,
-
-    link,
-
-    buy,
-
-    false
-
-  ]);
-
-
-  /* -----------------------------------------
-     BUY LIST
-  ----------------------------------------- */
-
-  if (buy) {
-
-    addToNextBuy(item);
-
-  }
-
-
-  return {
-
-    success: true,
-
-    items:
-      getItems(),
-
-    categories:
-      getCategories(),
-
-    categoryData:
-      getCategoryData(),
-
-    buyList:
-      getNextBuy()
-
-  };
-
+  return successWithData_();
 }
-
 
 /* =========================================================
    UPDATE ITEM
-   ONE ITEM NAME CAN EXIST ONLY ONCE
-   ACROSS ALL CATEGORIES
+   Column F / Favorite is intentionally preserved.
 ========================================================= */
+function updateItem(row, item, category, link, notes, addToBuy) {
+  const sheet = getShoppingSheet_();
+  if (!sheet) return fail_('Shopping_List sheet not found.');
 
-function updateItem(
-  row,
-  item,
-  category,
-  link,
-  addToBuy
-) {
+  row = Number(row);
+  item = clean_(item);
+  category = clean_(category);
+  link = clean_(link);
+  notes = clean_(notes);
+  addToBuy = isTrueValue_(addToBuy);
 
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName('Shopping_List');
+  if (!Number.isInteger(row) || row < 2 || row > sheet.getLastRow()) {
+    return fail_('Invalid item row.');
+  }
+  if (!item) return fail_('Please enter item name.');
+  if (!category) return fail_('Please select category.');
+  if (!categoryExists_(category)) return fail_('Selected category does not exist.');
 
-
-  if (!sheet) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Shopping_List sheet not found.'
-
-    };
-
+  if (itemExists_(item, row)) {
+    return fail_('Item "' + item + '" already exists. An item can be used only once across the Shopping List.');
   }
 
+  // A:E only. Favorite in F remains unchanged.
+  sheet.getRange(row, 1, 1, 5).setValues([[item, category, link, notes, addToBuy]]);
 
-  /* -----------------------------------------
-     CLEAN INPUT
-  ----------------------------------------- */
-
-  row =
-    Number(row);
-
-
-  item =
-    String(
-      item || ''
-    )
-      .trim();
-
-
-  category =
-    String(
-      category || ''
-    )
-      .trim();
-
-
-  link =
-    String(
-      link || ''
-    )
-      .trim();
-
-
-  const buy =
-    addToBuy === true ||
-    String(addToBuy).toLowerCase() === 'true';
-
-
-  /* -----------------------------------------
-     VALIDATE ROW
-  ----------------------------------------- */
-
-  if (
-    row < 2 ||
-    row > sheet.getLastRow()
-  ) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Invalid item row.'
-
-    };
-
-  }
-
-
-  /* -----------------------------------------
-     VALIDATE ITEM
-  ----------------------------------------- */
-
-  if (!item) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Please enter an item name.'
-
-    };
-
-  }
-
-
-  /* -----------------------------------------
-     VALIDATE CATEGORY
-  ----------------------------------------- */
-
-  if (!category) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Please select a category.'
-
-    };
-
-  }
-
-
-  /* -----------------------------------------
-     DUPLICATE CHECK
-     
-     Check ALL rows in Column A.
-     
-     Ignore the row currently being edited.
-  ----------------------------------------- */
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow >= 2) {
-
-    const data =
-      sheet
-        .getRange(
-          2,
-          1,
-          lastRow - 1,
-          1
-        )
-        .getValues();
-
-
-    const normalizedNewItem =
-      item.toLowerCase();
-
-
-    for (
-      let i = 0;
-      i < data.length;
-      i++
-    ) {
-
-      const actualRow =
-        i + 2;
-
-
-      /*
-         Ignore the current item itself
-      */
-
-      if (
-        actualRow === row
-      ) {
-
-        continue;
-
-      }
-
-
-      const existingItem =
-        String(
-          data[i][0] || ''
-        )
-          .trim()
-          .toLowerCase();
-
-
-      /*
-         Same item name anywhere
-         in the Shopping_List = duplicate
-      */
-
-      if (
-        existingItem ===
-        normalizedNewItem
-      ) {
-
-        return {
-
-          success: false,
-
-          message:
-            'Item "' +
-            item +
-            '" already exists in another category or in the Shopping List.'
-
-        };
-
-      }
-
-    }
-
-  }
-
-
-  /* -----------------------------------------
-     REMEMBER OLD ITEM NAME
-  ----------------------------------------- */
-
-  const oldItem =
-    sheet
-      .getRange(
-        row,
-        1
-      )
-      .getValue();
-
-
-  /* -----------------------------------------
-     UPDATE A:D
-     
-     E = Favorite
-     remains unchanged
-  ----------------------------------------- */
-
-  sheet
-    .getRange(
-      row,
-      1,
-      1,
-      4
-    )
-    .setValues([[
-      item,
-      category,
-      link,
-      buy
-    ]]);
-
-
-  /* -----------------------------------------
-     SYNCHRONIZE BUY LIST
-  ----------------------------------------- */
-
-  removeFromNextBuy(
-    oldItem
-  );
-
-
-  if (buy) {
-
-    addToNextBuy(
-      item
-    );
-
-  }
-
-
-  return {
-
-    success: true,
-
-    items:
-      getItems(),
-
-    categories:
-      getCategories(),
-
-    categoryData:
-      getCategoryData(),
-
-    buyList:
-      getNextBuy()
-
-  };
-
+  return successWithData_();
 }
 
 /* =========================================================
    DELETE ITEM
 ========================================================= */
-
 function deleteItem(row) {
+  const sheet = getShoppingSheet_();
+  if (!sheet) return fail_('Shopping_List sheet not found.');
 
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Shopping_List'
-      );
-
-
-  if (!sheet) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Shopping_List sheet not found.'
-
-    };
-
+  row = Number(row);
+  if (!Number.isInteger(row) || row < 2 || row > sheet.getLastRow()) {
+    return fail_('Invalid item row.');
   }
 
-
-  row =
-    Number(row);
-
-
-  if (
-    row < 2 ||
-    row > sheet.getLastRow()
-  ) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Invalid item row.'
-
-    };
-
-  }
-
-
-  /*
-     Get item before deleting
-  */
-
-  const item =
-    sheet
-      .getRange(
-        row,
-        1
-      )
-      .getValue();
-
-
-  /*
-     Delete sheet row
-  */
-
-  sheet.deleteRow(
-    row
-  );
-
-
-  /*
-     Remove from Buy List
-  */
-
-  removeFromNextBuy(
-    item
-  );
-
-
-  return {
-
-    success: true,
-
-    items:
-      getItems(),
-
-    categories:
-      getCategories(),
-
-    categoryData:
-      getCategoryData(),
-
-    buyList:
-      getNextBuy()
-
-  };
-
+  sheet.deleteRow(row);
+  return successWithData_();
 }
 
-
 /* =========================================================
-   FAVORITE
+   FAVORITE - COLUMN E
 ========================================================= */
-
 function toggleFavorite(row) {
+  const sheet = getShoppingSheet_();
+  if (!sheet) return fail_('Shopping_List sheet not found.');
 
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Shopping_List'
-      );
-
-
-  if (!sheet) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Shopping_List sheet not found.'
-
-    };
-
+  row = Number(row);
+  if (!Number.isInteger(row) || row < 2 || row > sheet.getLastRow()) {
+    return fail_('Invalid item row.');
   }
 
-
-  row =
-    Number(row);
-
-
-  if (
-    row < 2 ||
-    row > sheet.getLastRow()
-  ) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Invalid item row.'
-
-    };
-
-  }
-
-
-  /*
-     Favorite = Column E
-  */
-
-  const cell =
-    sheet.getRange(
-      row,
-      5
-    );
-
-
-  const current =
-    cell.getValue() === true ||
-    String(
-      cell.getValue()
-    ).toLowerCase() === 'true';
-
-
-  const newValue =
-    !current;
-
-
-  cell.setValue(
-    newValue
-  );
-
+  const cell = sheet.getRange(row, 6);
+  const newValue = !isTrueValue_(cell.getValue());
+  cell.setValue(newValue);
 
   return {
-
     success: true,
-
-    favorite:
-      newValue,
-
-    items:
-      getItems()
-
+    favorite: newValue,
+    items: getItems()
   };
-
 }
 
-
 /* =========================================================
-   BUY LIST TOGGLE
+   ADD TO BUY - COLUMN D
 ========================================================= */
+function toggleAddToBuy(row) {
+  const sheet = getShoppingSheet_();
+  if (!sheet) return fail_('Shopping_List sheet not found.');
 
-function toggleBuyList(
-  item,
-  add
-) {
-
-  const shouldAdd =
-    add === true ||
-    String(
-      add
-    ).toLowerCase() === 'true';
-
-
-  if (shouldAdd) {
-
-    return addToNextBuy(
-      item
-    );
-
+  row = Number(row);
+  if (!Number.isInteger(row) || row < 2 || row > sheet.getLastRow()) {
+    return fail_('Invalid item row.');
   }
 
+  const cell = sheet.getRange(row, 5);
+  const newValue = !isTrueValue_(cell.getValue());
+  cell.setValue(newValue);
 
-  return removeFromNextBuy(
-    item
-  );
-
+  return {
+    success: true,
+    addToBuy: newValue,
+    items: getItems()
+  };
 }
 
+// Backward-compatible name if any old frontend code still calls it.
+function toggleBuyList(item, add) {
+  const items = getItems();
+  const wanted = normalize_(item);
+  const found = items.find(function (x) { return normalize_(x.item) === wanted; });
+  if (!found) return fail_('Item not found.');
 
-/* =========================================================
-   GET NEXT BUY
-========================================================= */
-
-function getNextBuy() {
-
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Next_Buy'
-      );
-
-
-  if (!sheet) {
-    return [];
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-    return [];
-  }
-
-
-  const values =
-    sheet
-      .getRange(
-        2,
-        1,
-        lastRow - 1,
-        1
-      )
-      .getValues()
-      .flat();
-
-
-  const shoppingItems =
-    getItems();
-
-
-  return values
-
-    .filter(function(value) {
-
-      return String(
-        value || ''
-      ).trim() !== '';
-
-    })
-
-    .map(function(nextItem) {
-
-      return shoppingItems.find(
-        function(item) {
-
-          return String(
-            item.item || ''
-          )
-            .trim()
-            .toLowerCase() ===
-          String(
-            nextItem || ''
-          )
-            .trim()
-            .toLowerCase();
-
-        }
-      );
-
-    })
-
-    .filter(function(item) {
-
-      return item !== undefined;
-
-    });
-
+  const sheet = getShoppingSheet_();
+  sheet.getRange(found.row, 5).setValue(isTrueValue_(add));
+  return {
+    success: true,
+    items: getItems()
+  };
 }
 
-
 /* =========================================================
-   ADD TO BUY LIST
+   BOUGHT - REMOVE FROM BUY LIST
 ========================================================= */
+function finishBuying(row) {
+  const sheet = getShoppingSheet_();
+  if (!sheet) return fail_('Shopping_List sheet not found.');
 
-function addToNextBuy(
-  item
-) {
-
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Next_Buy'
-      );
-
-
-  if (!sheet) {
-    return [];
+  row = Number(row);
+  if (!Number.isInteger(row) || row < 2 || row > sheet.getLastRow()) {
+    return fail_('Invalid item row.');
   }
 
-
-  item =
-    String(
-      item || ''
-    ).trim();
-
-
-  if (!item) {
-    return getNextBuy();
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  let existing = [];
-
-
-  if (lastRow >= 2) {
-
-    existing =
-      sheet
-        .getRange(
-          2,
-          1,
-          lastRow - 1,
-          1
-        )
-        .getValues()
-        .flat();
-
-  }
-
-
-  const exists =
-    existing.some(
-      function(value) {
-
-        return String(
-          value || ''
-        )
-          .trim()
-          .toLowerCase() ===
-        item.toLowerCase();
-
-      }
-    );
-
-
-  if (!exists) {
-
-    sheet.appendRow([
-      item
-    ]);
-
-  }
-
-
-  return getNextBuy();
-
+  sheet.getRange(row, 5).setValue(false);
+  return {
+    success: true,
+    items: getItems()
+  };
 }
 
-
 /* =========================================================
-   REMOVE FROM BUY LIST
+   SETTINGS - CATEGORIES
 ========================================================= */
-
-function removeFromNextBuy(
-  item
-) {
-
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Next_Buy'
-      );
-
-
-  if (!sheet) {
-    return [];
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-    return [];
-  }
-
-
-  const data =
-    sheet
-      .getRange(
-        2,
-        1,
-        lastRow - 1,
-        1
-      )
-      .getValues();
-
-
-  for (
-    let i = data.length - 1;
-    i >= 0;
-    i--
-  ) {
-
-    if (
-      String(
-        data[i][0] || ''
-      )
-        .trim()
-        .toLowerCase() ===
-      String(
-        item || ''
-      )
-        .trim()
-        .toLowerCase()
-    ) {
-
-      sheet.deleteRow(
-        i + 2
-      );
-
-    }
-
-  }
-
-
-  return getNextBuy();
-
-}
-
-
-/* =========================================================
-   SETTINGS - GET CATEGORIES
-========================================================= */
-
 function getCategories() {
-
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Settings'
-      );
-
-
-  if (!sheet) {
-    return [];
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-    return [];
-  }
-
-
-  return sheet
-
-    .getRange(
-      2,
-      1,
-      lastRow - 1,
-      1
-    )
-
-    .getValues()
-
-    .flat()
-
-    .map(function(category) {
-
-      return String(
-        category || ''
-      ).trim();
-
-    })
-
-    .filter(function(category) {
-
-      return category !== '';
-
-    });
-
+  return getCategoryData().map(function (x) { return x.category; });
 }
-
-
-/* =========================================================
-   GET CATEGORY DATA
-   Settings:
-   A = Category
-   B = Icon
-========================================================= */
 
 function getCategoryData() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName('Settings');
 
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Settings'
-      );
+  if (!sheet || sheet.getLastRow() < 2) return [];
 
-
-  if (!sheet) {
-    return [];
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-    return [];
-  }
-
-
-  const lastColumn =
-    Math.max(
-      2,
-      sheet.getLastColumn()
-    );
-
-
-  const data =
-    sheet
-      .getRange(
-        2,
-        1,
-        lastRow - 1,
-        lastColumn
-      )
-      .getValues();
-
-
-  return data
-
-    .filter(function(row) {
-
-      return String(
-        row[0] || ''
-      ).trim() !== '';
-
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getValues()
+    .map(function (row) {
+      return {
+        category: clean_(row[0]),
+        icon: clean_(row[1]) || '🛒'
+      };
     })
-
-    .map(function(row) {
-
-      return {
-
-        category:
-          String(
-            row[0] || ''
-          ).trim(),
-
-        icon:
-          String(
-            row[1] || '🛒'
-          ).trim() || '🛒'
-
-      };
-
-    });
-
+    .filter(function (x) { return x.category !== ''; });
 }
 
+function addCategory(category, icon) {
+  const sheet = getSettingsSheet_();
+  if (!sheet) return fail_('Settings sheet not found.');
+
+  category = clean_(category);
+  icon = clean_(icon) || '🛒';
+
+  if (!category) return fail_('Please enter a category name.');
+
+  if (categoryExists_(category)) {
+    return fail_('Category "' + category + '" already exists.');
+  }
+
+  sheet.appendRow([category, icon]);
+  return successWithData_();
+}
+
+function updateCategory(oldCategory, newCategory, newIcon) {
+  const sheet = getSettingsSheet_();
+  if (!sheet) return fail_('Settings sheet not found.');
+
+  oldCategory = clean_(oldCategory);
+  newCategory = clean_(newCategory);
+  newIcon = clean_(newIcon) || '🛒';
+
+  if (!oldCategory) return fail_('Original category was not provided.');
+  if (!newCategory) return fail_('Category name cannot be empty.');
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return fail_('No categories found.');
+
+  const data = sheet.getRange(2, 1, lastRow - 1, 2).getValues();
+  let targetRow = -1;
+
+  for (let i = 0; i < data.length; i++) {
+    const existing = clean_(data[i][0]);
+    if (normalize_(existing) === normalize_(newCategory) && normalize_(existing) !== normalize_(oldCategory)) {
+      return fail_('Category "' + newCategory + '" already exists.');
+    }
+    if (normalize_(existing) === normalize_(oldCategory)) {
+      targetRow = i + 2;
+    }
+  }
+
+  if (targetRow === -1) return fail_('Category "' + oldCategory + '" not found.');
+
+  sheet.getRange(targetRow, 1, 1, 2).setValues([[newCategory, newIcon]]);
+  updateShoppingItemCategory(oldCategory, newCategory);
+
+  return successWithData_();
+}
+
+function updateShoppingItemCategory(oldCategory, newCategory) {
+  const sheet = getShoppingSheet_();
+  if (!sheet || sheet.getLastRow() < 2) return;
+
+  const range = sheet.getRange(2, 2, sheet.getLastRow() - 1, 1);
+  const values = range.getValues();
+
+  values.forEach(function (row) {
+    if (normalize_(row[0]) === normalize_(oldCategory)) {
+      row[0] = newCategory;
+    }
+  });
+
+  range.setValues(values);
+}
+
+function deleteCategory(category) {
+  const sheet = getSettingsSheet_();
+  if (!sheet) return fail_('Settings sheet not found.');
+
+  category = clean_(category);
+  if (!category) return fail_('Category not specified.');
+
+  const itemsInCategory = getItems().filter(function (item) {
+    return normalize_(item.category) === normalize_(category);
+  });
+
+  if (itemsInCategory.length > 0) {
+    return fail_(
+      'Cannot delete "' + category + '" because it contains ' +
+      itemsInCategory.length +
+      (itemsInCategory.length === 1 ? ' item.' : ' items.') +
+      ' Move or delete those items first.'
+    );
+  }
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return fail_('No categories found.');
+
+  const data = sheet.getRange(2, 1, lastRow - 1, 1).getValues();
+
+  for (let i = data.length - 1; i >= 0; i--) {
+    if (normalize_(data[i][0]) === normalize_(category)) {
+      sheet.deleteRow(i + 2);
+      return successWithData_();
+    }
+  }
+
+  return fail_('Category "' + category + '" not found.');
+}
 
 /* =========================================================
-   ADD CATEGORY
+   HELPERS
 ========================================================= */
+function getShoppingSheet_() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Shopping_List');
+}
 
-function addCategory(
-  category,
-  icon
-) {
+function getSettingsSheet_() {
+  return SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Settings');
+}
 
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Settings'
-      );
+function categoryExists_(category) {
+  return getCategoryData().some(function (x) {
+    return normalize_(x.category) === normalize_(category);
+  });
+}
 
+function itemExists_(item, ignoredRow) {
+  const sheet = getShoppingSheet_();
+  if (!sheet || sheet.getLastRow() < 2) return false;
 
-  if (!sheet) {
+  const values = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+  const wanted = normalize_(item);
 
-    return {
-
-      success: false,
-
-      message:
-        'Settings sheet not found.'
-
-    };
-
+  for (let i = 0; i < values.length; i++) {
+    const actualRow = i + 2;
+    if (Number(ignoredRow) === actualRow) continue;
+    if (normalize_(values[i][0]) === wanted) return true;
   }
+  return false;
+}
 
-
-  category =
-    String(
-      category || ''
-    ).trim();
-
-
-  icon =
-    String(
-      icon || '🛒'
-    ).trim();
-
-
-  if (!category) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Please enter a category name.'
-
-    };
-
-  }
-
-
-  if (!icon) {
-    icon = '🛒';
-  }
-
-
-  /*
-     Duplicate category check
-  */
-
-  const categories =
-    getCategories();
-
-
-  const duplicate =
-    categories.some(
-      function(existing) {
-
-        return String(
-          existing || ''
-        )
-          .trim()
-          .toLowerCase() ===
-        category.toLowerCase();
-
-      }
-    );
-
-
-  if (duplicate) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Category "' +
-        category +
-        '" already exists.'
-
-    };
-
-  }
-
-
-  /*
-     Save category and icon
-  */
-
-  sheet.appendRow([
-
-    category,
-
-    icon
-
-  ]);
-
-
+function successWithData_() {
+  const categoryData = getCategoryData();
+  const items = getItems();
   return {
-
     success: true,
-
-    categories:
-      getCategories(),
-
-    categoryData:
-      getCategoryData(),
-
-    items:
-      getItems()
-
+    items: items,
+    categories: categoryData.map(function (x) { return x.category; }),
+    categoryData: categoryData,
+    buyList: items.filter(isBuyValue_)
   };
-
 }
 
-
-/* =========================================================
-   UPDATE CATEGORY
-========================================================= */
-
-function updateCategory(
-  oldCategory,
-  newCategory,
-  newIcon
-) {
-
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Settings'
-      );
-
-
-  if (!sheet) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Settings sheet not found.'
-
-    };
-
-  }
-
-
-  oldCategory =
-    String(
-      oldCategory || ''
-    ).trim();
-
-
-  newCategory =
-    String(
-      newCategory || ''
-    ).trim();
-
-
-  newIcon =
-    String(
-      newIcon || '🛒'
-    ).trim();
-
-
-  if (!newCategory) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Category name cannot be empty.'
-
-    };
-
-  }
-
-
-  if (!newIcon) {
-    newIcon = '🛒';
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-
-    return {
-
-      success: false,
-
-      message:
-        'No categories found.'
-
-    };
-
-  }
-
-
-  const data =
-    sheet
-      .getRange(
-        2,
-        1,
-        lastRow - 1,
-        2
-      )
-      .getValues();
-
-
-  /*
-     Duplicate check
-  */
-
-  for (
-    let i = 0;
-    i < data.length;
-    i++
-  ) {
-
-    const existing =
-      String(
-        data[i][0] || ''
-      ).trim();
-
-
-    if (
-      existing.toLowerCase() ===
-      newCategory.toLowerCase() &&
-
-      existing.toLowerCase() !==
-      oldCategory.toLowerCase()
-    ) {
-
-      return {
-
-        success: false,
-
-        message:
-          'Category "' +
-          newCategory +
-          '" already exists.'
-
-      };
-
-    }
-
-  }
-
-
-  /*
-     Find old category
-  */
-
-  for (
-    let i = 0;
-    i < data.length;
-    i++
-  ) {
-
-    const existing =
-      String(
-        data[i][0] || ''
-      ).trim();
-
-
-    if (
-      existing.toLowerCase() ===
-      oldCategory.toLowerCase()
-    ) {
-
-      /*
-         Update Settings
-      */
-
-      sheet
-        .getRange(
-          i + 2,
-          1,
-          1,
-          2
-        )
-        .setValues([[
-          newCategory,
-          newIcon
-        ]]);
-
-
-      /*
-         Update all shopping items
-         belonging to old category
-      */
-
-      updateShoppingItemCategory(
-        oldCategory,
-        newCategory
-      );
-
-
-      return {
-
-        success: true,
-
-        categories:
-          getCategories(),
-
-        categoryData:
-          getCategoryData(),
-
-        items:
-          getItems(),
-
-        buyList:
-          getNextBuy()
-
-      };
-
-    }
-
-  }
-
-
+function fail_(message) {
   return {
-
     success: false,
-
-    message:
-      'Category "' +
-      oldCategory +
-      '" not found.'
-
+    message: message
   };
-
 }
 
-
-/* =========================================================
-   UPDATE SHOPPING ITEM CATEGORY
-========================================================= */
-
-function updateShoppingItemCategory(
-  oldCategory,
-  newCategory
-) {
-
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Shopping_List'
-      );
-
-
-  if (!sheet) {
-    return;
-  }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-    return;
-  }
-
-
-  /*
-     Category = Column B
-  */
-
-  const range =
-    sheet.getRange(
-      2,
-      2,
-      lastRow - 1,
-      1
-    );
-
-
-  const values =
-    range.getValues();
-
-
-  values.forEach(
-    function(row) {
-
-      if (
-        String(
-          row[0] || ''
-        )
-          .trim()
-          .toLowerCase() ===
-        String(
-          oldCategory || ''
-        )
-          .trim()
-          .toLowerCase()
-      ) {
-
-        row[0] =
-          newCategory;
-
-      }
-
-    }
-  );
-
-
-  range.setValues(
-    values
-  );
-
+function clean_(value) {
+  return String(value == null ? '' : value).trim();
 }
 
+function normalize_(value) {
+  return clean_(value).toLowerCase();
+}
 
-/* =========================================================
-   DELETE CATEGORY
-========================================================= */
+function isTrueValue_(value) {
+  return value === true || normalize_(value) === 'true';
+}
 
-function deleteCategory(
-  category
-) {
-
-  const sheet =
-    SpreadsheetApp
-      .getActiveSpreadsheet()
-      .getSheetByName(
-        'Settings'
-      );
-
-
-  if (!sheet) {
-
-    return {
-
-      success: false,
-
-      message:
-        'Settings sheet not found.'
-
-    };
-
+function isBuyValue_(itemOrValue) {
+  if (itemOrValue && typeof itemOrValue === 'object' && 'addToBuy' in itemOrValue) {
+    return isTrueValue_(itemOrValue.addToBuy);
   }
-
-
-  const lastRow =
-    sheet.getLastRow();
-
-
-  if (lastRow < 2) {
-
-    return {
-
-      success: false,
-
-      message:
-        'No categories found.'
-
-    };
-
-  }
-
-
-  const data =
-    sheet
-      .getRange(
-        2,
-        1,
-        lastRow - 1,
-        1
-      )
-      .getValues();
-
-
-  for (
-    let i = data.length - 1;
-    i >= 0;
-    i--
-  ) {
-
-    const existing =
-      String(
-        data[i][0] || ''
-      ).trim();
-
-
-    if (
-      existing.toLowerCase() ===
-      String(
-        category || ''
-      )
-        .trim()
-        .toLowerCase()
-    ) {
-
-      sheet.deleteRow(
-        i + 2
-      );
-
-
-      return {
-
-        success: true,
-
-        categories:
-          getCategories(),
-
-        categoryData:
-          getCategoryData(),
-
-        items:
-          getItems(),
-
-        buyList:
-          getNextBuy()
-
-      };
-
-    }
-
-  }
-
-
-  return {
-
-    success: false,
-
-    message:
-      'Category "' +
-      category +
-      '" not found.'
-
-  };
-
+  return isTrueValue_(itemOrValue);
 }
 
 /* =========================================================
-   GET SPREADSHEET URL
+   SPREADSHEET URL
 ========================================================= */
-
 function getSpreadsheetUrl() {
-
-  const spreadsheet =
-    SpreadsheetApp.getActiveSpreadsheet();
-
-
-  if (!spreadsheet) {
-
-    throw new Error(
-      'Spreadsheet not found.'
-    );
-
-  }
-
-
+  const spreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+  if (!spreadsheet) throw new Error('Spreadsheet not found.');
   return spreadsheet.getUrl();
-
 }

@@ -1,3879 +1,1116 @@
 <script>
-
 /* =========================================================
-   SHOPPING HUB
-   CLEAN FRONT-END JAVASCRIPT
-   ========================================================= */
-
-
-/* =========================================================
-   GLOBAL DATA
+   SHOPPING HUB - FRONTEND
+   Initial load = one server call.
+   Normal navigation/search/sort = browser only.
+   Server is used only for actual data changes.
 ========================================================= */
+
+const ALL_ITEMS = '__ALL_ITEMS__';
 
 let items = [];
-
 let categories = [];
-
 let categoryData = [];
-
 let buyList = [];
-
-let currentCategory = 'Grocery';
-
+let currentCategory = ALL_ITEMS;
 let categoryScrollbarDragging = false;
-
 let categoryScrollbarStartX = 0;
-
 let categoryScrollbarStartLeft = 0;
-
-let appLoaded = false;
-
-
-/* =========================================================
-   PAGE LOAD
-   ONE INITIAL SERVER CALL
-========================================================= */
+let scrollbarPointerId = null;
 
 window.addEventListener('load', function () {
-
   setupCategoryScroll();
-
   setupCategoryScrollbarDrag();
-
   loadAppData();
-
 });
 
-
 /* =========================================================
-   LOAD EVERYTHING
+   INITIAL LOAD
 ========================================================= */
-
 function loadAppData() {
-
   google.script.run
-
     .withSuccessHandler(function (data) {
-
-      setAppData(data);
-
-      appLoaded = true;
-
+      applyAppData(data);
       renderEverything();
-
     })
-
     .withFailureHandler(showError)
-
     .getAppData();
-
 }
 
-
-/* =========================================================
-   SET APP DATA
-========================================================= */
-
-function setAppData(data) {
-
+function applyAppData(data) {
   data = data || {};
 
+  items = Array.isArray(data.items) ? data.items : [];
+  categoryData = Array.isArray(data.categoryData) ? data.categoryData : [];
+  categories = Array.isArray(data.categories)
+    ? data.categories
+    : categoryData.map(function (x) { return x.category; });
 
-  items =
-    Array.isArray(data.items)
-      ? data.items
-      : [];
+  buyList = Array.isArray(data.buyList)
+    ? data.buyList
+    : items.filter(isBuyItem);
 
-
-  categories =
-    Array.isArray(data.categories)
-      ? data.categories
-      : [];
-
-
-  categoryData =
-    Array.isArray(data.categoryData)
-      ? data.categoryData
-      : [];
-
-
-  buyList =
-    Array.isArray(data.buyList)
-      ? data.buyList
-      : [];
-
-
-  /*
-     Build category data if necessary
-  */
-
-  if (
-    categoryData.length === 0 &&
-    categories.length > 0
-  ) {
-
-    categoryData =
-      categories.map(function (name) {
-
-        return {
-          category: name,
-          icon: '🛒'
-        };
-
-      });
-
+  if (currentCategory !== ALL_ITEMS && !categoryExists(currentCategory)) {
+    currentCategory = ALL_ITEMS;
   }
-
-
-  /*
-     Build categories if necessary
-  */
-
-  if (
-    categories.length === 0 &&
-    categoryData.length > 0
-  ) {
-
-    categories =
-      categoryData
-
-        .map(function (cat) {
-
-          return (
-            cat.category ||
-            cat.name ||
-            ''
-          );
-
-        })
-
-        .filter(Boolean);
-
-  }
-
-
-  /*
-     Keep current category valid
-  */
-
-  if (!categoryExists(currentCategory)) {
-
-    currentCategory =
-      categories.length
-        ? categories[0]
-        : 'Grocery';
-
-  }
-
 }
-
-/* =========================================================
-   OPEN GOOGLE SHEET
-========================================================= */
-
-function openSheet() {
-
-  google.script.run
-
-    .withSuccessHandler(function (url) {
-
-      if (!url) {
-
-        alert(
-          'Unable to open Google Sheet.'
-        );
-
-        return;
-
-      }
-
-      window.open(
-        url,
-        '_blank'
-      );
-
-    })
-
-    .withFailureHandler(showError)
-
-    .getSpreadsheetUrl();
-
-}
-
-/* =========================================================
-   RENDER EVERYTHING
-   ALL LOCAL
-========================================================= */
 
 function renderEverything() {
-
   populateCategoryDropdown();
-
   updateBuyBadge();
-
   displayDashboard();
-
   updateSelectedCategoryHeader();
-
   displayCategoryItems();
-
   renderBuyList();
-
   renderSettingsCategories();
-
   updateCategoryScrollbar();
-
 }
 
-
 /* =========================================================
-   REFRESH AFTER DATABASE CHANGE
+   SERVER RESULT HANDLING
 ========================================================= */
-
-function refreshAppData(callback) {
-
-  google.script.run
-
-    .withSuccessHandler(function (data) {
-
-      setAppData(data);
-
-      renderEverything();
-
-      if (typeof callback === 'function') {
-
-        callback();
-
-      }
-
-    })
-
-    .withFailureHandler(showError)
-
-    .getAppData();
-
-}
-
-
-/* =========================================================
-   DISPLAY DASHBOARD
-========================================================= */
-
-function displayDashboard() {
-
-  const container =
-    document.getElementById(
-      'categoryCards'
-    );
-
-
-  if (!container) {
-    return;
+function applyMutationResult(result) {
+  if (!result || result.success === false) {
+    alert(result && result.message ? result.message : 'Unable to save changes.');
+    return false;
   }
 
+  if (Array.isArray(result.items)) items = result.items;
+  if (Array.isArray(result.categories)) categories = result.categories;
+  if (Array.isArray(result.categoryData)) categoryData = result.categoryData;
+  buyList = items.filter(isBuyItem);
+  return true;
+}
+
+/* =========================================================
+   OPEN SHEET
+========================================================= */
+function openSheet() {
+  google.script.run
+    .withSuccessHandler(function (url) {
+      if (!url) {
+        alert('Unable to open Google Sheet.');
+        return;
+      }
+      window.open(url, '_blank');
+    })
+    .withFailureHandler(showError)
+    .getSpreadsheetUrl();
+}
+
+/* =========================================================
+   DASHBOARD
+========================================================= */
+function displayDashboard() {
+  const container = document.getElementById('categoryCards');
+  if (!container) return;
 
   container.innerHTML = '';
 
-
-  if (categoryData.length === 0) {
-
-    container.innerHTML = `
-
-      <div class="empty-message">
-        No categories available.
-      </div>
-
-    `;
-
-    updateCategoryScrollbar();
-
-    return;
-
-  }
-
+  // All Items is a virtual card and is never stored in Settings.
+  container.appendChild(createCategoryCard({
+    category: ALL_ITEMS,
+    icon: '🛒',
+    label: 'All Items',
+    count: items.length,
+    special: true,
+    index: 0
+  }));
 
   categoryData.forEach(function (cat, index) {
-
-    const categoryName =
-      cat.category ||
-      cat.name ||
-      '';
-
-
-    if (!categoryName) {
-      return;
-    }
-
-
-    const icon =
-      cat.icon ||
-      '🛒';
-
-
-    const count =
-      items.filter(function (item) {
-
-        return normalize(item.category) ===
-          normalize(categoryName);
-
-      }).length;
-
-
-    const card =
-      document.createElement('div');
-
-
-    card.className =
-      'category-card';
-
-
-    if (
-      normalize(currentCategory) ===
-      normalize(categoryName)
-    ) {
-
-      card.classList.add('selected');
-
-    }
-
-
-    card.classList.add(
-      getCategoryColorClass(index)
-    );
-
-
-    card.innerHTML = `
-
-      <div class="category-card-icon">
-        ${escapeHtml(icon)}
-      </div>
-
-      <div class="category-card-name">
-        ${escapeHtml(categoryName)}
-      </div>
-
-      <div class="category-card-count">
-        ${count}
-        ${count === 1 ? 'item' : 'items'}
-      </div>
-
-    `;
-
-
-    card.addEventListener(
-      'click',
-      function () {
-
-        selectCategory(categoryName);
-
-      }
-    );
-
-
-    container.appendChild(card);
-
-  });
-
-
-  updateCategoryScrollbar();
-
-}
-
-
-/* =========================================================
-   CATEGORY CARD COLOURS
-========================================================= */
-
-function getCategoryColorClass(index) {
-
-  const colors = [
-
-    'grocery',
-    'fruits',
-    'vegetables',
-    'cosmetics',
-    'snacks',
-    'dairy',
-    'household',
-    'personal-care',
-    'electronics',
-    'clothing',
-    'medicine',
-    'other'
-
-  ];
-
-
-  return colors[
-    index % colors.length
-  ];
-
-}
-
-
-/* =========================================================
-   SELECT CATEGORY
-   NO SERVER CALL
-========================================================= */
-
-function selectCategory(category) {
-
-  currentCategory =
-    category;
-
-
-  showOnlyShoppingContent();
-
-
-  updateSelectedCategoryHeader();
-
-
-  const globalSearch =
-    document.getElementById(
-      'globalSearch'
-    );
-
-
-  if (globalSearch) {
-
-    globalSearch.value = '';
-
-  }
-
-
-  const clearButton =
-    document.getElementById(
-      'clearGlobalSearch'
-    );
-
-
-  if (clearButton) {
-
-    clearButton.style.display =
-      'none';
-
-  }
-
-
-  displayDashboard();
-
-  displayCategoryItems();
-
-}
-
-
-/* =========================================================
-   GET CURRENT SORT
-========================================================= */
-
-function getCurrentSort() {
-
-  const select =
-    document.getElementById('sortSelect');
-
-
-  if (!select) {
-
-    return 'favoriteAsc';
-
-  }
-
-
-  const value =
-    String(select.value || '')
-      .trim()
-      .toLowerCase();
-
-
-  /*
-     Support the exact values we want
-  */
-
-  if (
-    value === 'itemdesc' ||
-    value === 'desc' ||
-    value === 'ztoa' ||
-    value === 'z-a'
-  ) {
-
-    return 'itemDesc';
-
-  }
-
-
-  if (
-    value === 'buyfirst' ||
-    value === 'buy-first' ||
-    value === 'buy'
-  ) {
-
-    return 'buyFirst';
-
-  }
-
-
-  if (
-    value === 'itemasc' ||
-    value === 'asc' ||
-    value === 'atoz' ||
-    value === 'a-z'
-  ) {
-
-    return 'itemAsc';
-
-  }
-
-
-  /*
-     Default
-  */
-
-  return 'favoriteAsc';
-
-}
-
-/* =========================================================
-   DISPLAY CATEGORY ITEMS
-   FAVORITES ALWAYS FIRST
-========================================================= */
-
-function displayCategoryItems() {
-
-  const tbody =
-    document.getElementById(
-      'categoryTableBody'
-    );
-
-
-  if (!tbody) {
-    return;
-  }
-
-
-  /* -----------------------------------------
-     GLOBAL SEARCH
-  ----------------------------------------- */
-
-  const globalSearch =
-    document.getElementById(
-      'globalSearch'
-    );
-
-
-  const search =
-    globalSearch
-      ? globalSearch.value
-          .trim()
-          .toLowerCase()
-      : '';
-
-
-  /* -----------------------------------------
-     SORT
-  ----------------------------------------- */
-
-  const sort =
-    getCurrentSort();
-
-
-  /* -----------------------------------------
-     FILTER
-  ----------------------------------------- */
-
-  let filtered =
-    items.filter(function (item) {
-
-      const sameCategory =
-        normalize(item.category) ===
-        normalize(currentCategory);
-
-
-      const matchesSearch =
-        !search ||
-
-        String(item.item || '')
-          .toLowerCase()
-          .includes(search) ||
-
-        String(item.category || '')
-          .toLowerCase()
-          .includes(search);
-
-
-      return (
-        sameCategory &&
-        matchesSearch
-      );
-
-    });
-
-
-  /* =================================================
-     SORT
-
-     RULE:
-     FAVORITES ALWAYS FIRST
-
-     Then:
-     favoriteAsc -> A to Z
-     itemAsc     -> A to Z
-     itemDesc    -> Z to A
-     buyFirst    -> Buy First
-  ================================================= */
-
-  filtered.sort(function (a, b) {
-
-    const aFavorite =
-      a.favorite === true ||
-      String(a.favorite).toLowerCase() === 'true';
-
-
-    const bFavorite =
-      b.favorite === true ||
-      String(b.favorite).toLowerCase() === 'true';
-
-
-    /*
-       FAVORITES ALWAYS FIRST
-    */
-
-    if (aFavorite !== bFavorite) {
-
-      return aFavorite
-        ? -1
-        : 1;
-
-    }
-
-
-    /*
-       BUY FIRST
-    */
-
-    if (
-      sort === 'buyFirst'
-    ) {
-
-      const aBuy =
-        isBuyItem(a);
-
-
-      const bBuy =
-        isBuyItem(b);
-
-
-      if (aBuy !== bBuy) {
-
-        return aBuy
-          ? -1
-          : 1;
-
-      }
-
-    }
-
-
-    /*
-       Z TO A
-    */
-
-    if (
-      sort === 'itemDesc'
-    ) {
-
-      return String(b.item || '')
-        .localeCompare(
-          String(a.item || ''),
-          undefined,
-          {
-            sensitivity: 'base'
-          }
-        );
-
-    }
-
-
-    /*
-       A TO Z
-    */
-
-    return String(a.item || '')
-      .localeCompare(
-        String(b.item || ''),
-        undefined,
-        {
-          sensitivity: 'base'
-        }
-      );
-
-  });
-
-
-  /* -----------------------------------------
-     CATEGORY COUNT
-  ----------------------------------------- */
-
-  const total =
-    items.filter(function (item) {
-
-      return normalize(item.category) ===
-        normalize(currentCategory);
-
+    const name = cat.category || cat.name || '';
+    if (!name) return;
+
+    const count = items.filter(function (item) {
+      return normalize(item.category) === normalize(name);
     }).length;
 
+    container.appendChild(createCategoryCard({
+      category: name,
+      icon: cat.icon || '🛒',
+      label: name,
+      count: count,
+      special: false,
+      index: index + 1
+    }));
+  });
 
-  const countElement =
-    document.getElementById(
-      'categoryCount'
-    );
+  updateCategoryScrollbar();
+}
 
+function createCategoryCard(config) {
+  const card = document.createElement('div');
+  card.className = 'category-card';
 
-  if (countElement) {
-
-    countElement.innerText =
-      total === 1
-        ? '1 item in this category'
-        : total +
-          ' items in this category';
-
+  if (config.special) {
+    card.classList.add('all-items-card');
+  } else {
+    card.classList.add(getCategoryColorClass(config.index));
   }
 
+  if (normalize(currentCategory) === normalize(config.category)) {
+    card.classList.add('selected');
+  }
 
-  /* -----------------------------------------
-     EMPTY
-  ----------------------------------------- */
+  card.innerHTML = `
+    <div class="category-card-icon">${escapeHtml(config.icon)}</div>
+    <div class="category-card-name">${escapeHtml(config.label)}</div>
+    <div class="category-card-count">
+      ${config.count} ${config.count === 1 ? 'item' : 'items'}
+    </div>
+  `;
 
-  if (filtered.length === 0) {
+  card.addEventListener('click', function () {
+    selectCategory(config.category);
+  });
 
+  return card;
+}
+
+function getCategoryColorClass(index) {
+  const colors = [
+    'grocery', 'fruits', 'vegetables', 'cosmetics', 'snacks', 'dairy',
+    'household', 'personal-care', 'electronics', 'clothing', 'medicine', 'other'
+  ];
+  return colors[index % colors.length];
+}
+
+function selectCategory(category) {
+  currentCategory = category || ALL_ITEMS;
+  clearGlobalSearch(false);
+  showOnlyShoppingContent();
+  updateSelectedCategoryHeader();
+  displayDashboard();
+  displayCategoryItems();
+}
+
+/* =========================================================
+   ITEMS / SEARCH / SORT
+========================================================= */
+function getCurrentSort() {
+  const select = document.getElementById('sortSelect');
+  return select ? (select.value || 'favoriteAsc') : 'favoriteAsc';
+}
+
+function getVisibleItems() {
+  const searchInput = document.getElementById('globalSearch');
+  const search = searchInput ? normalize(searchInput.value) : '';
+
+  let result = items.filter(function (item) {
+    const inCategory = currentCategory === ALL_ITEMS ||
+      normalize(item.category) === normalize(currentCategory);
+
+    if (!inCategory) return false;
+    if (!search) return true;
+
+    return normalize(item.item).includes(search) ||
+      normalize(item.category).includes(search);
+  });
+
+  const sort = getCurrentSort();
+
+  result.sort(function (a, b) {
+    const aFav = isFavorite(a);
+    const bFav = isFavorite(b);
+
+    // Favorites always stay above non-favorites.
+    if (aFav !== bFav) return aFav ? -1 : 1;
+
+    if (sort === 'buyFirst') {
+      const aBuy = isBuyItem(a);
+      const bBuy = isBuyItem(b);
+      if (aBuy !== bBuy) return aBuy ? -1 : 1;
+    }
+
+    const aName = String(a.item || '');
+    const bName = String(b.item || '');
+
+    if (sort === 'itemDesc') {
+      return bName.localeCompare(aName, undefined, { sensitivity: 'base' });
+    }
+
+    return aName.localeCompare(bName, undefined, { sensitivity: 'base' });
+  });
+
+  return result;
+}
+
+function displayCategoryItems() {
+  const tbody = document.getElementById('categoryTableBody');
+  if (!tbody) return;
+
+  const visible = getVisibleItems();
+  const searchInput = document.getElementById('globalSearch');
+  const search = searchInput ? searchInput.value.trim() : '';
+
+  updateCategoryCount();
+
+  if (!visible.length) {
     tbody.innerHTML = `
-
       <tr>
-
-        <td
-          colspan="6"
-          class="empty-message">
-
-          ${
-            search
-              ? 'No matching items found.'
-              : 'No items in this category yet.'
-          }
-
+        <td colspan="7" class="empty-message">
+          ${search ? 'No matching items found.' :
+            (currentCategory === ALL_ITEMS ? 'No items added yet.' : 'No items in this category yet.')}
         </td>
-
       </tr>
-
     `;
-
     return;
-
   }
-
-
-  /* -----------------------------------------
-     BUILD TABLE
-  ----------------------------------------- */
 
   let html = '';
 
+  visible.forEach(function (item) {
+    const favorite = isFavorite(item);
+    const buy = isBuyItem(item);
 
-  filtered.forEach(function (item) {
-
-    const isBuy =
-      isBuyItem(item);
-
-
-    const isFavorite =
-      item.favorite === true ||
-      String(item.favorite).toLowerCase() === 'true';
-
-
-    const heart =
-      isFavorite
-        ? '♥'
-        : '♡';
-
-
-    const heartClass =
-      isFavorite
-        ? 'active'
-        : '';
-
-
-    let link = '-';
-
-
-    if (item.link) {
-
-      link = `
-
-        <a
-          href="${escapeHtml(item.link)}"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="open-link">
-
-          ${escapeHtml(item.link)}
-
-        </a>
-
-      `;
-
-    }
-
+    const link = item.link
+      ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" class="open-link">${escapeHtml(item.link)}</a>`
+      : '-';
 
     html += `
-
       <tr>
-
-        <!-- FAVORITE -->
-
         <td>
-
           <button
             type="button"
-            class="heart-button ${heartClass}"
+            class="heart-button ${favorite ? 'active' : ''}"
             onclick="toggleFavorite(${Number(item.row)})"
-            title="${
-              isFavorite
-                ? 'Remove from Favorites'
-                : 'Add to Favorites'
-            }">
-
-            ${heart}
-
+            title="${favorite ? 'Remove from Favorites' : 'Add to Favorites'}">
+            ${favorite ? '♥' : '♡'}
           </button>
-
         </td>
-
-
-        <!-- ITEM -->
-
+        <td><strong>${escapeHtml(item.item)}</strong></td>
+        <td>${escapeHtml(item.category)}</td>
+        <td>${link}</td>
+        <td class="notes-column">${escapeHtml(item.notes || '-')}</td>
         <td>
-
-          <strong>
-            ${escapeHtml(item.item)}
-          </strong>
-
-        </td>
-
-
-        <!-- CATEGORY -->
-
-        <td>
-
-          ${escapeHtml(item.category)}
-
-        </td>
-
-
-        <!-- ONLINE LINK -->
-
-        <td>
-
-          ${link}
-
-        </td>
-
-
-        <!-- ADD TO BUY -->
-
-        <td>
-
           <button
             type="button"
-            class="buy-toggle ${
-              isBuy
-                ? 'active'
-                : ''
-            }"
+            class="buy-toggle ${buy ? 'active' : ''}"
             onclick="toggleAddToBuy(${Number(item.row)})"
-            title="${
-              isBuy
-                ? 'Remove from Buy List'
-                : 'Add to Buy List'
-            }">
-
+            title="${buy ? 'Remove from Buy List' : 'Add to Buy List'}"
+            aria-label="${buy ? 'Remove from Buy List' : 'Add to Buy List'}">
           </button>
-
         </td>
-
-
-        <!-- EDIT -->
-
         <td>
-
-          <button
-            type="button"
-            class="edit-button"
-            onclick="editItem(${Number(item.row)})">
-
-            ✏️
-
-          </button>
-
+          <button type="button" class="edit-button" onclick="editItem(${Number(item.row)})" title="Edit item">✏️</button>
         </td>
-
       </tr>
-
     `;
-
   });
 
-
-  tbody.innerHTML =
-    html;
-
+  tbody.innerHTML = html;
 }
 
+function updateCategoryCount() {
+  const element = document.getElementById('categoryCount');
+  if (!element) return;
+
+  const total = currentCategory === ALL_ITEMS
+    ? items.length
+    : items.filter(function (item) {
+        return normalize(item.category) === normalize(currentCategory);
+      }).length;
+
+  if (currentCategory === ALL_ITEMS) {
+    element.innerText = total + (total === 1 ? ' item' : ' items');
+  } else {
+    element.innerText = total + (total === 1 ? ' item in this category' : ' items in this category');
+  }
+}
 
 /* =========================================================
    FAVORITE
 ========================================================= */
-
 function toggleFavorite(row) {
-
-  const item =
-    items.find(function (x) {
-
-      return Number(x.row) ===
-        Number(row);
-
-    });
-
-
+  const item = findItem(row);
   if (!item) {
-
     alert('Item not found.');
-
     return;
-
   }
 
-
-  const oldValue =
-    item.favorite === true ||
-    String(item.favorite).toLowerCase() === 'true';
-
-
-  const newValue =
-    !oldValue;
-
-
-  /*
-     Immediate browser update
-  */
-
-  item.favorite =
-    newValue;
-
-
-  /*
-     Favorite immediately moves to top
-  */
-
+  const oldValue = isFavorite(item);
+  item.favorite = !oldValue;
   displayCategoryItems();
-
-
-  /*
-     Save to Column E
-  */
+  displayDashboard();
 
   google.script.run
-
     .withSuccessHandler(function (result) {
-
-      if (
-        result &&
-        result.success === false
-      ) {
-
-        item.favorite =
-          oldValue;
-
-        displayCategoryItems();
-
-        alert(
-          result.message ||
-          'Unable to update Favorite.'
-        );
-
+      if (!applyMutationResult(result)) {
+        item.favorite = oldValue;
+        displayEverythingLocal();
         return;
-
       }
-
-
-      /*
-         Use server-confirmed items
-      */
-
-      if (
-        result &&
-        Array.isArray(result.items)
-      ) {
-
-        items =
-          result.items;
-
-      }
-
-
-      displayCategoryItems();
-
+      displayEverythingLocal();
     })
-
     .withFailureHandler(function (error) {
-
-      /*
-         Roll back if server fails
-      */
-
-      item.favorite =
-        oldValue;
-
-      displayCategoryItems();
-
+      item.favorite = oldValue;
+      displayEverythingLocal();
       showError(error);
-
     })
-
     .toggleFavorite(row);
-
 }
-
 
 /* =========================================================
    GLOBAL SEARCH
 ========================================================= */
-
 function globalSearchChanged() {
+  const input = document.getElementById('globalSearch');
+  const clearButton = document.getElementById('clearGlobalSearch');
+  if (!input) return;
 
-  const input =
-    document.getElementById(
-      'globalSearch'
-    );
-
-
-  if (!input) {
-    return;
-  }
-
-
-  const value =
-    input.value.trim();
-
-
-  const clearButton =
-    document.getElementById(
-      'clearGlobalSearch'
-    );
-
+  const value = input.value.trim();
 
   if (clearButton) {
-
-    clearButton.style.display =
-      value
-        ? 'block'
-        : 'none';
-
+    clearButton.style.display = value ? 'block' : 'none';
   }
 
+  // Global search always searches the complete list.
+  if (value) currentCategory = ALL_ITEMS;
 
-  if (!value) {
-
-    displayDashboard();
-
-    displayCategoryItems();
-
-    return;
-
-  }
-
-
-  const search =
-    value.toLowerCase();
-
-
-  /*
-     First find matching item
-  */
-
-  const itemMatch =
-    items.find(function (item) {
-
-      return (
-
-        String(item.item || '')
-          .toLowerCase()
-          .includes(search)
-
-        ||
-
-        String(item.category || '')
-          .toLowerCase()
-          .includes(search)
-
-      );
-
-    });
-
-
-  if (itemMatch) {
-
-    currentCategory =
-      itemMatch.category;
-
-    updateSelectedCategoryHeader();
-
-    displayDashboard();
-
-    displayCategoryItems();
-
-    return;
-
-  }
-
-
-  /*
-     Search category
-  */
-
-  const categoryMatch =
-    categoryData.find(function (cat) {
-
-      const name =
-        cat.category ||
-        cat.name ||
-        '';
-
-
-      return normalize(name)
-        .includes(search);
-
-    });
-
-
-  if (categoryMatch) {
-
-    currentCategory =
-      categoryMatch.category ||
-      categoryMatch.name;
-
-    updateSelectedCategoryHeader();
-
-    displayDashboard();
-
-    displayCategoryItems();
-
-    return;
-
-  }
-
-
-  /*
-     Nothing found
-  */
-
-  const tbody =
-    document.getElementById(
-      'categoryTableBody'
-    );
-
-
-  if (tbody) {
-
-    tbody.innerHTML = `
-
-      <tr>
-
-        <td
-          colspan="6"
-          class="empty-message">
-
-          No matching items found.
-
-        </td>
-
-      </tr>
-
-    `;
-
-  }
-
+  showOnlyShoppingContent();
+  updateSelectedCategoryHeader();
+  displayDashboard();
+  displayCategoryItems();
 }
 
+function clearGlobalSearch(keepFocus) {
+  const input = document.getElementById('globalSearch');
+  const clearButton = document.getElementById('clearGlobalSearch');
 
-/* =========================================================
-   CLEAR GLOBAL SEARCH
-========================================================= */
+  if (input) input.value = '';
+  if (clearButton) clearButton.style.display = 'none';
 
-function clearGlobalSearch() {
-
-  const input =
-    document.getElementById(
-      'globalSearch'
-    );
-
-
-  if (input) {
-
-    input.value = '';
-
-  }
-
-
-  const clearButton =
-    document.getElementById(
-      'clearGlobalSearch'
-    );
-
-
-  if (clearButton) {
-
-    clearButton.style.display =
-      'none';
-
-  }
-
+  if (keepFocus !== false && input) input.focus();
 
   displayDashboard();
-
   displayCategoryItems();
-
-
-  if (input) {
-
-    input.focus();
-
-  }
-
 }
-
-
-/* =========================================================
-   SORT CHANGED
-   NO SERVER CALL
-========================================================= */
 
 function sortChanged() {
-
   displayCategoryItems();
-
 }
-
 
 /* =========================================================
    CATEGORY HEADER
 ========================================================= */
-
 function updateSelectedCategoryHeader() {
+  const title = document.getElementById('categoryTitle');
+  const icon = document.getElementById('selectedCategoryIcon');
 
-  const title =
-    document.getElementById(
-      'categoryTitle'
-    );
-
-
-  if (title) {
-
-    title.innerText =
-      currentCategory;
-
-  }
-
-
-  const info =
-    categoryData.find(function (cat) {
-
-      const name =
-        cat.category ||
-        cat.name ||
-        '';
-
-
-      return normalize(name) ===
-        normalize(currentCategory);
-
-    });
-
-
-  const icon =
-    document.getElementById(
-      'selectedCategoryIcon'
-    );
-
-
-  if (icon) {
-
-    icon.innerText =
-      info
-        ? (info.icon || '🛒')
-        : '🛒';
-
-  }
-
-}
-
-
-/* =========================================================
-   CATEGORY SCROLL ARROWS
-========================================================= */
-
-function scrollCategories(direction) {
-
-  const container =
-    document.getElementById(
-      'categoryCards'
-    );
-
-
-  if (!container) {
+  if (currentCategory === ALL_ITEMS) {
+    if (title) title.innerText = 'All Items';
+    if (icon) icon.innerText = '🛒';
     return;
   }
 
-
-  container.scrollBy({
-
-    left:
-      direction * 500,
-
-    behavior:
-      'smooth'
-
+  const info = categoryData.find(function (cat) {
+    return normalize(cat.category || cat.name) === normalize(currentCategory);
   });
 
-
-  setTimeout(
-    updateCategoryScrollbar,
-    350
-  );
-
+  if (title) title.innerText = currentCategory;
+  if (icon) icon.innerText = info ? (info.icon || '🛒') : '🛒';
 }
 
-
 /* =========================================================
-   CATEGORY SCROLL
+   CATEGORY CAROUSEL + DRAGGABLE SCROLLBAR
 ========================================================= */
+function scrollCategories(direction) {
+  const container = document.getElementById('categoryCards');
+  if (!container) return;
+
+  container.scrollBy({ left: direction * 500, behavior: 'smooth' });
+  setTimeout(updateCategoryScrollbar, 350);
+}
 
 function setupCategoryScroll() {
+  const container = document.getElementById('categoryCards');
+  if (!container) return;
 
-  const container =
-    document.getElementById(
-      'categoryCards'
-    );
-
-
-  if (!container) {
-    return;
-  }
-
-
-  container.addEventListener(
-    'scroll',
-    updateCategoryScrollbar,
-    {
-      passive: true
-    }
-  );
-
-
-  window.addEventListener(
-    'resize',
-    updateCategoryScrollbar
-  );
-
+  container.addEventListener('scroll', updateCategoryScrollbar, { passive: true });
+  window.addEventListener('resize', updateCategoryScrollbar);
 }
-
-
-/* =========================================================
-   CATEGORY SCROLLBAR
-========================================================= */
 
 function updateCategoryScrollbar() {
+  const container = document.getElementById('categoryCards');
+  const scrollbar = document.getElementById('categoryScrollbar');
+  const track = document.getElementById('categoryScrollTrack');
+  if (!container || !scrollbar || !track) return;
 
-  const container =
-    document.getElementById(
-      'categoryCards'
-    );
+  const scrollWidth = container.scrollWidth;
+  const clientWidth = container.clientWidth;
 
-
-  const scrollbar =
-    document.getElementById(
-      'categoryScrollbar'
-    );
-
-
-  const track =
-    document.getElementById(
-      'categoryScrollTrack'
-    );
-
-
-  if (
-    !container ||
-    !scrollbar ||
-    !track
-  ) {
-
+  if (scrollWidth <= clientWidth + 1) {
+    track.style.width = '100%';
+    track.style.transform = 'translateX(0)';
     return;
-
   }
 
+  const ratio = clientWidth / scrollWidth;
+  const percentage = Math.max(20, Math.min(100, ratio * 100));
+  track.style.width = percentage + '%';
 
-  const scrollWidth =
-    container.scrollWidth;
+  const maxScroll = scrollWidth - clientWidth;
+  const scrollRatio = maxScroll > 0 ? container.scrollLeft / maxScroll : 0;
+  const scrollbarWidth = scrollbar.clientWidth;
+  const trackWidth = scrollbarWidth * percentage / 100;
+  const maxTrackMove = Math.max(0, scrollbarWidth - trackWidth);
 
-
-  const clientWidth =
-    container.clientWidth;
-
-
-  if (
-    scrollWidth <= clientWidth
-  ) {
-
-    track.style.width =
-      '100%';
-
-    track.style.transform =
-      'translateX(0px)';
-
-    return;
-
-  }
-
-
-  const ratio =
-    clientWidth /
-    scrollWidth;
-
-
-  const percentage =
-    Math.max(
-      20,
-      Math.min(
-        100,
-        ratio * 100
-      )
-    );
-
-
-  track.style.width =
-    percentage + '%';
-
-
-  const maxScroll =
-    scrollWidth -
-    clientWidth;
-
-
-  const scrollRatio =
-    container.scrollLeft /
-    maxScroll;
-
-
-  const scrollbarWidth =
-    scrollbar.clientWidth;
-
-
-  const trackWidth =
-    scrollbarWidth *
-    percentage /
-    100;
-
-
-  const maxTrackMove =
-    scrollbarWidth -
-    trackWidth;
-
-
-  const newLeft =
-    scrollRatio *
-    maxTrackMove;
-
-
-  track.style.transform =
-    'translateX(' +
-    newLeft +
-    'px)';
-
+  track.style.transform = 'translateX(' + (scrollRatio * maxTrackMove) + 'px)';
 }
-
-
-/* =========================================================
-   START SCROLLBAR DRAG
-========================================================= */
-
-function startCategoryScrollbarDrag(event) {
-
-  event.preventDefault();
-
-
-  const track =
-    document.getElementById(
-      'categoryScrollTrack'
-    );
-
-
-  if (!track) {
-    return;
-  }
-
-
-  categoryScrollbarDragging =
-    true;
-
-
-  categoryScrollbarStartX =
-    event.clientX;
-
-
-  const transform =
-    window
-      .getComputedStyle(track)
-      .transform;
-
-
-  if (
-    transform &&
-    transform !== 'none'
-  ) {
-
-    try {
-
-      const matrix =
-        new DOMMatrix(transform);
-
-      categoryScrollbarStartLeft =
-        matrix.m41;
-
-    }
-
-    catch (error) {
-
-      categoryScrollbarStartLeft =
-        0;
-
-    }
-
-  }
-
-  else {
-
-    categoryScrollbarStartLeft =
-      0;
-
-  }
-
-
-  document.body.style.userSelect =
-    'none';
-
-}
-
-
-/* =========================================================
-   MOVE SCROLLBAR DRAG
-========================================================= */
-
-function moveCategoryScrollbarDrag(event) {
-
-  if (
-    !categoryScrollbarDragging
-  ) {
-
-    return;
-
-  }
-
-
-  const container =
-    document.getElementById(
-      'categoryCards'
-    );
-
-
-  const scrollbar =
-    document.getElementById(
-      'categoryScrollbar'
-    );
-
-
-  const track =
-    document.getElementById(
-      'categoryScrollTrack'
-    );
-
-
-  if (
-    !container ||
-    !scrollbar ||
-    !track
-  ) {
-
-    return;
-
-  }
-
-
-  const scrollbarWidth =
-    scrollbar.clientWidth;
-
-
-  const trackWidth =
-    track.clientWidth;
-
-
-  const maxTrackMove =
-    scrollbarWidth -
-    trackWidth;
-
-
-  if (maxTrackMove <= 0) {
-    return;
-  }
-
-
-  const delta =
-    event.clientX -
-    categoryScrollbarStartX;
-
-
-  let newLeft =
-    categoryScrollbarStartLeft +
-    delta;
-
-
-  newLeft =
-    Math.max(
-      0,
-      Math.min(
-        maxTrackMove,
-        newLeft
-      )
-    );
-
-
-  track.style.transform =
-    'translateX(' +
-    newLeft +
-    'px)';
-
-
-  const ratio =
-    newLeft /
-    maxTrackMove;
-
-
-  const maxScroll =
-    container.scrollWidth -
-    container.clientWidth;
-
-
-  container.scrollLeft =
-    ratio *
-    maxScroll;
-
-}
-
-
-/* =========================================================
-   STOP SCROLLBAR DRAG
-========================================================= */
-
-function stopCategoryScrollbarDrag() {
-
-  if (
-    !categoryScrollbarDragging
-  ) {
-
-    return;
-
-  }
-
-
-  categoryScrollbarDragging =
-    false;
-
-
-  document.body.style.userSelect =
-    '';
-
-}
-
-
-/* =========================================================
-   SETUP SCROLLBAR DRAG
-========================================================= */
 
 function setupCategoryScrollbarDrag() {
+  const track = document.getElementById('categoryScrollTrack');
+  if (!track) return;
 
-  const track =
-    document.getElementById(
-      'categoryScrollTrack'
-    );
-
-
-  if (!track) {
-    return;
-  }
-
-
-  track.addEventListener(
-    'mousedown',
-    startCategoryScrollbarDrag
-  );
-
-
-  document.addEventListener(
-    'mousemove',
-    moveCategoryScrollbarDrag
-  );
-
-
-  document.addEventListener(
-    'mouseup',
-    stopCategoryScrollbarDrag
-  );
-
-
-  track.addEventListener(
-    'touchstart',
-    function (event) {
-
-      if (
-        !event.touches ||
-        !event.touches.length
-      ) {
-
-        return;
-
-      }
-
-
-      const touch =
-        event.touches[0];
-
-
-      startCategoryScrollbarDrag({
-
-        preventDefault:
-          function () {
-            event.preventDefault();
-          },
-
-        clientX:
-          touch.clientX
-
-      });
-
-    },
-    {
-      passive: false
-    }
-  );
-
-
-  document.addEventListener(
-    'touchmove',
-    function (event) {
-
-      if (
-        !categoryScrollbarDragging ||
-        !event.touches ||
-        !event.touches.length
-      ) {
-
-        return;
-
-      }
-
-
-      moveCategoryScrollbarDrag({
-
-        clientX:
-          event.touches[0].clientX
-
-      });
-
-
-      event.preventDefault();
-
-    },
-    {
-      passive: false
-    }
-  );
-
-
-  document.addEventListener(
-    'touchend',
-    stopCategoryScrollbarDrag
-  );
-
+  track.addEventListener('pointerdown', startCategoryScrollbarDrag);
+  window.addEventListener('pointermove', moveCategoryScrollbarDrag);
+  window.addEventListener('pointerup', stopCategoryScrollbarDrag);
+  window.addEventListener('pointercancel', stopCategoryScrollbarDrag);
 }
 
+function startCategoryScrollbarDrag(event) {
+  const track = document.getElementById('categoryScrollTrack');
+  if (!track) return;
+
+  event.preventDefault();
+  categoryScrollbarDragging = true;
+  categoryScrollbarStartX = event.clientX;
+
+  const transform = getComputedStyle(track).transform;
+  categoryScrollbarStartLeft = 0;
+
+  if (transform && transform !== 'none') {
+    try {
+      categoryScrollbarStartLeft = new DOMMatrix(transform).m41;
+    } catch (e) {
+      categoryScrollbarStartLeft = 0;
+    }
+  }
+
+  scrollbarPointerId = event.pointerId;
+  if (track.setPointerCapture) {
+    try { track.setPointerCapture(event.pointerId); } catch (e) {}
+  }
+  document.body.style.userSelect = 'none';
+}
+
+function moveCategoryScrollbarDrag(event) {
+  if (!categoryScrollbarDragging) return;
+  if (scrollbarPointerId !== null && event.pointerId !== undefined && event.pointerId !== scrollbarPointerId) return;
+
+  const container = document.getElementById('categoryCards');
+  const scrollbar = document.getElementById('categoryScrollbar');
+  const track = document.getElementById('categoryScrollTrack');
+  if (!container || !scrollbar || !track) return;
+
+  const scrollbarWidth = scrollbar.clientWidth;
+  const trackWidth = track.clientWidth;
+  const maxTrackMove = scrollbarWidth - trackWidth;
+  if (maxTrackMove <= 0) return;
+
+  let newLeft = categoryScrollbarStartLeft + (event.clientX - categoryScrollbarStartX);
+  newLeft = Math.max(0, Math.min(maxTrackMove, newLeft));
+
+  track.style.transform = 'translateX(' + newLeft + 'px)';
+
+  const ratio = newLeft / maxTrackMove;
+  const maxScroll = container.scrollWidth - container.clientWidth;
+  container.scrollLeft = ratio * maxScroll;
+}
+
+function stopCategoryScrollbarDrag() {
+  if (!categoryScrollbarDragging) return;
+  categoryScrollbarDragging = false;
+  scrollbarPointerId = null;
+  document.body.style.userSelect = '';
+}
 
 /* =========================================================
-   ADD ITEM
+   ADD / EDIT ITEM
 ========================================================= */
-
 function showAddItem() {
-
   showOnlyItemForm();
 
+  document.getElementById('formTitle').innerText = 'Add Item';
+  document.getElementById('editRow').value = '';
+  document.getElementById('itemField').value = '';
+  document.getElementById('linkField').value = '';
+  document.getElementById('notesField').value = '';
+  document.getElementById('addToBuyField').checked = false;
+  document.getElementById('deleteItemButton').style.display = 'none';
 
-  const title =
-    document.getElementById(
-      'formTitle'
-    );
-
-
-  if (title) {
-
-    title.innerText =
-      'Add Item';
-
+  populateCategoryDropdown();
+  const categoryField = document.getElementById('categoryField');
+  if (categoryField && currentCategory !== ALL_ITEMS && categoryExists(currentCategory)) {
+    categoryField.value = currentCategory;
+  } else if (categoryField) {
+    categoryField.value = '';
   }
 
-
-  const editRow =
-    document.getElementById(
-      'editRow'
-    );
-
-
-  if (editRow) {
-
-    editRow.value = '';
-
-  }
-
-
-  const itemField =
-    document.getElementById(
-      'itemField'
-    );
-
-
-  if (itemField) {
-
-    itemField.value = '';
-
-  }
-
-
-  const categoryField =
-    document.getElementById(
-      'categoryField'
-    );
-
-
-  if (categoryField) {
-
-    categoryField.value =
-      currentCategory;
-
-  }
-
-
-  const linkField =
-    document.getElementById(
-      'linkField'
-    );
-
-
-  if (linkField) {
-
-    linkField.value = '';
-
-  }
-
-
-  const addToBuyField =
-    document.getElementById(
-      'addToBuyField'
-    );
-
-
-  if (addToBuyField) {
-
-    addToBuyField.checked =
-      false;
-
-  }
-
-
-  const deleteButton =
-    document.getElementById(
-      'deleteItemButton'
-    );
-
-
-  if (deleteButton) {
-
-    deleteButton.style.display =
-      'none';
-
-  }
-
-
-  if (itemField) {
-
-    itemField.focus();
-
-  }
-
+  document.getElementById('itemField').focus();
 }
-
-
-/* =========================================================
-   EDIT ITEM
-========================================================= */
 
 function editItem(row) {
-
-  const item =
-    items.find(function (x) {
-
-      return Number(x.row) ===
-        Number(row);
-
-    });
-
-
+  const item = findItem(row);
   if (!item) {
-
     alert('Item not found.');
-
     return;
-
   }
-
 
   showOnlyItemForm();
 
+  document.getElementById('formTitle').innerText = 'Edit Item';
+  document.getElementById('editRow').value = item.row;
+  document.getElementById('itemField').value = item.item || '';
+  document.getElementById('linkField').value = item.link || '';
+  document.getElementById('notesField').value = item.notes || '';
+  document.getElementById('addToBuyField').checked = isBuyItem(item);
 
-  const title =
-    document.getElementById(
-      'formTitle'
-    );
-
-
-  if (title) {
-
-    title.innerText =
-      'Edit Item';
-
-  }
-
-
-  const editRow =
-    document.getElementById(
-      'editRow'
-    );
-
-
-  if (editRow) {
-
-    editRow.value =
-      item.row;
-
-  }
-
-
-  const itemField =
-    document.getElementById(
-      'itemField'
-    );
-
-
-  if (itemField) {
-
-    itemField.value =
-      item.item || '';
-
-  }
-
-
-  const categoryField =
-    document.getElementById(
-      'categoryField'
-    );
-
-
-  if (categoryField) {
-
-    categoryField.value =
-      item.category || '';
-
-  }
-
-
-  const linkField =
-    document.getElementById(
-      'linkField'
-    );
-
-
-  if (linkField) {
-
-    linkField.value =
-      item.link || '';
-
-  }
-
-
-  const addToBuyField =
-    document.getElementById(
-      'addToBuyField'
-    );
-
-
-  if (addToBuyField) {
-
-    addToBuyField.checked =
-      isBuyItem(item);
-
-  }
-
-
-  const deleteButton =
-    document.getElementById(
-      'deleteItemButton'
-    );
-
-
-  if (deleteButton) {
-
-    deleteButton.style.display =
-      'inline-block';
-
-  }
-
+  populateCategoryDropdown();
+  document.getElementById('categoryField').value = item.category || '';
+  document.getElementById('deleteItemButton').style.display = 'inline-block';
 }
-
-
-/* =========================================================
-   SAVE ITEM
-========================================================= */
 
 function saveItem() {
-
-  const editRow =
-    document.getElementById(
-      'editRow'
-    );
-
-
-  const itemField =
-    document.getElementById(
-      'itemField'
-    );
-
-
-  const categoryField =
-    document.getElementById(
-      'categoryField'
-    );
-
-
-  const linkField =
-    document.getElementById(
-      'linkField'
-    );
-
-
-  const addToBuyField =
-    document.getElementById(
-      'addToBuyField'
-    );
-
-
-  const row =
-    editRow
-      ? editRow.value
-      : '';
-
-
-  const item =
-    itemField
-      ? itemField.value.trim()
-      : '';
-
-
-  const category =
-    categoryField
-      ? categoryField.value
-      : '';
-
-
-  const link =
-    linkField
-      ? linkField.value.trim()
-      : '';
-
-
-  const addToBuy =
-    addToBuyField
-      ? addToBuyField.checked
-      : false;
-
+  const editRow = document.getElementById('editRow').value.trim();
+  const item = document.getElementById('itemField').value.trim();
+  const category = document.getElementById('categoryField').value.trim();
+  const link = document.getElementById('linkField').value.trim();
+  const notes = document.getElementById('notesField').value.trim();
+  const addToBuy = document.getElementById('addToBuyField').checked;
 
   if (!item) {
-
-    alert(
-      'Please enter item name.'
-    );
-
+    alert('Please enter item name.');
+    document.getElementById('itemField').focus();
     return;
-
   }
-
-
   if (!category) {
-
-    alert(
-      'Please select category.'
-    );
-
-    return;
-
-  }
-
-
-  /* UPDATE */
-
-  if (row) {
-
-    google.script.run
-
-      .withSuccessHandler(function (result) {
-
-        if (
-          result &&
-          result.success === false
-        ) {
-
-          alert(
-            result.message ||
-            'Unable to update item.'
-          );
-
-          return;
-
-        }
-
-
-        currentCategory =
-          category;
-
-
-        refreshAppData(function () {
-
-          closeItemForm();
-
-        });
-
-      })
-
-      .withFailureHandler(showError)
-
-      .updateItem(
-        Number(row),
-        item,
-        category,
-        link,
-        addToBuy
-      );
-
-
-    return;
-
-  }
-
-
-  /* ADD */
-
-  google.script.run
-
-    .withSuccessHandler(function (result) {
-
-      if (
-        result &&
-        result.success === false
-      ) {
-
-        alert(
-          result.message ||
-          'Unable to add item.'
-        );
-
-        return;
-
-      }
-
-
-      currentCategory =
-        category;
-
-
-      refreshAppData(function () {
-
-        closeItemForm();
-
-      });
-
-    })
-
-    .withFailureHandler(showError)
-
-    .addItem(
-      item,
-      category,
-      link,
-      addToBuy
-    );
-
-}
-
-
-/* =========================================================
-   DELETE ITEM
-========================================================= */
-
-function deleteCurrentItem() {
-
-  const editRow =
-    document.getElementById(
-      'editRow'
-    );
-
-
-  const row =
-    editRow
-      ? Number(editRow.value)
-      : 0;
-
-
-  const item =
-    items.find(function (x) {
-
-      return Number(x.row) ===
-        row;
-
-    });
-
-
-  if (!item) {
-
-    alert('Item not found.');
-
-    return;
-
-  }
-
-
-  if (
-    !confirm(
-      'Delete "' +
-      item.item +
-      '"?'
-    )
-  ) {
-
-    return;
-
-  }
-
-
-  google.script.run
-
-    .withSuccessHandler(function (result) {
-
-      if (
-        result &&
-        result.success === false
-      ) {
-
-        alert(
-          result.message ||
-          'Unable to delete item.'
-        );
-
-        return;
-
-      }
-
-
-      refreshAppData(function () {
-
-        closeItemForm();
-
-      });
-
-    })
-
-    .withFailureHandler(showError)
-
-    .deleteItem(row);
-
-}
-
-
-/* =========================================================
-   CLOSE ITEM FORM
-========================================================= */
-
-function closeItemForm() {
-
-  const form =
-    document.getElementById(
-      'itemForm'
-    );
-
-
-  if (form) {
-
-    form.style.display =
-      'none';
-
-  }
-
-
-  showOnlyShoppingContent();
-
-  displayDashboard();
-
-  displayCategoryItems();
-
-}
-
-
-/* =========================================================
-   TOGGLE BUY
-========================================================= */
-
-function toggleAddToBuy(row) {
-
-  const item =
-    items.find(function (x) {
-
-      return Number(x.row) ===
-        Number(row);
-
-    });
-
-
-  if (!item) {
+    alert('Please select category.');
     return;
   }
 
-
-  const oldValue =
-    isBuyItem(item);
-
-
-  const newValue =
-    !oldValue;
-
-
-  item.addToBuy =
-    newValue;
-
-
-  item.buy =
-    newValue;
-
-
-  updateBuyListFromItems();
-
-  updateBuyBadge();
-
-  displayDashboard();
-
-  displayCategoryItems();
-
-
-  google.script.run
-
-    .withSuccessHandler(function (result) {
-
-      if (
-        Array.isArray(result)
-      ) {
-
-        items =
-          result;
-
-      }
-
-      else if (
-        result &&
-        Array.isArray(result.items)
-      ) {
-
-        items =
-          result.items;
-
-      }
-
-
-      updateBuyListFromItems();
-
-      updateBuyBadge();
-
-      displayDashboard();
-
-      displayCategoryItems();
-
-      renderBuyList();
-
-    })
-
-    .withFailureHandler(function (error) {
-
-      item.addToBuy =
-        oldValue;
-
-      item.buy =
-        oldValue;
-
-
-      updateBuyListFromItems();
-
-      updateBuyBadge();
-
-      displayDashboard();
-
-      displayCategoryItems();
-
-      showError(error);
-
-    })
-
-    .toggleAddToBuy(row);
-
-}
-
-
-/* =========================================================
-   BUILD BUY LIST
-========================================================= */
-
-function updateBuyListFromItems() {
-
-  buyList =
-    items.filter(function (item) {
-
-      return isBuyItem(item);
-
-    });
-
-}
-
-
-/* =========================================================
-   SHOW BUY LIST
-========================================================= */
-
-function showBuyList() {
-
-  updateBuyListFromItems();
-
-  showOnlyBuyList();
-
-  renderBuyList();
-
-}
-
-
-/* =========================================================
-   RENDER BUY LIST
-========================================================= */
-
-function renderBuyList() {
-
-  const tbody =
-    document.getElementById(
-      'buyListTableBody'
-    );
-
-
-  const count =
-    document.getElementById(
-      'buyListCount'
-    );
-
-
-  updateBuyListFromItems();
-
-
-  if (count) {
-
-    count.innerText =
-      buyList.length +
-      (
-        buyList.length === 1
-          ? ' item'
-          : ' items'
-      );
-
-  }
-
-
-  if (!tbody) {
-    return;
-  }
-
-
-  if (buyList.length === 0) {
-
-    tbody.innerHTML = `
-
-      <tr>
-
-        <td
-          colspan="4"
-          class="empty-message">
-
-          Your Buy List is empty.
-
-        </td>
-
-      </tr>
-
-    `;
-
-    return;
-
-  }
-
-
-  const sorted =
-    [...buyList].sort(function (a, b) {
-
-      return String(a.item || '')
-        .localeCompare(
-          String(b.item || ''),
-          undefined,
-          {
-            sensitivity: 'base'
-          }
-        );
-
-    });
-
-
-  let html = '';
-
-
-  sorted.forEach(function (item) {
-
-    const link =
-      item.link
-        ? `
-
-          <a
-            href="${escapeHtml(item.link)}"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="open-link">
-
-            ${escapeHtml(item.link)}
-
-          </a>
-
-        `
-        : '-';
-
-
-    html += `
-
-      <tr>
-
-        <td>
-          <strong>
-            ${escapeHtml(item.item)}
-          </strong>
-        </td>
-
-        <td>
-          ${escapeHtml(item.category)}
-        </td>
-
-        <td>
-          ${link}
-        </td>
-
-        <td>
-
-          <button
-            type="button"
-            class="save-button"
-            onclick="finishBuying(${Number(item.row)})">
-
-            ✓ Bought
-
-          </button>
-
-        </td>
-
-      </tr>
-
-    `;
-
+  const duplicate = items.some(function (x) {
+    return normalize(x.item) === normalize(item) &&
+      Number(x.row) !== Number(editRow || 0);
   });
 
-
-  tbody.innerHTML =
-    html;
-
-}
-
-
-/* =========================================================
-   FINISH BUYING
-========================================================= */
-
-function finishBuying(row) {
-
-  const item =
-    items.find(function (x) {
-
-      return Number(x.row) ===
-        Number(row);
-
-    });
-
-
-  if (!item) {
+  if (duplicate) {
+    alert('Item "' + item + '" already exists. An item can be used only once across the Shopping List.');
     return;
   }
 
+  const saveButton = document.querySelector('#itemForm .save-button');
+  if (saveButton) saveButton.disabled = true;
 
-  item.addToBuy =
-    false;
+  const onDone = function (result) {
+    if (saveButton) saveButton.disabled = false;
 
-  item.buy =
-    false;
+    if (!applyMutationResult(result)) return;
 
+    currentCategory = category;
+    closeItemForm();
+    renderEverything();
+  };
 
-  updateBuyListFromItems();
+  const onFail = function (error) {
+    if (saveButton) saveButton.disabled = false;
+    showError(error);
+  };
 
-  updateBuyBadge();
+  if (editRow) {
+    google.script.run
+      .withSuccessHandler(onDone)
+      .withFailureHandler(onFail)
+      .updateItem(Number(editRow), item, category, link, notes, addToBuy);
+  } else {
+    google.script.run
+      .withSuccessHandler(onDone)
+      .withFailureHandler(onFail)
+      .addItem(item, category, link, notes, addToBuy);
+  }
+}
 
-  renderBuyList();
+function deleteCurrentItem() {
+  const row = Number(document.getElementById('editRow').value || 0);
+  const item = findItem(row);
+  if (!item) {
+    alert('Item not found.');
+    return;
+  }
 
-  displayDashboard();
-
-  displayCategoryItems();
-
+  if (!confirm('Delete "' + item.item + '"?')) return;
 
   google.script.run
-
     .withSuccessHandler(function (result) {
-
-      if (
-        Array.isArray(result)
-      ) {
-
-        items =
-          result;
-
-      }
-
-      else if (
-        result &&
-        Array.isArray(result.items)
-      ) {
-
-        items =
-          result.items;
-
-      }
-
-
-      updateBuyListFromItems();
-
-      updateBuyBadge();
-
-      renderBuyList();
-
-      displayDashboard();
-
-      displayCategoryItems();
-
+      if (!applyMutationResult(result)) return;
+      currentCategory = ALL_ITEMS;
+      closeItemForm();
+      renderEverything();
     })
-
-    .withFailureHandler(function (error) {
-
-      item.addToBuy =
-        true;
-
-      item.buy =
-        true;
-
-
-      updateBuyListFromItems();
-
-      updateBuyBadge();
-
-      renderBuyList();
-
-      displayDashboard();
-
-      displayCategoryItems();
-
-      showError(error);
-
-    })
-
-    .finishBuying(row);
-
+    .withFailureHandler(showError)
+    .deleteItem(row);
 }
 
+function closeItemForm() {
+  showOnlyShoppingContent();
+  displayDashboard();
+  displayCategoryItems();
+}
 
 /* =========================================================
-   BUY BADGE
+   BUY LIST
 ========================================================= */
+function toggleAddToBuy(row) {
+  const item = findItem(row);
+  if (!item) return;
 
-function updateBuyBadge() {
+  const oldValue = isBuyItem(item);
+  item.addToBuy = !oldValue;
+  updateBuyListFromItems();
+  updateBuyBadge();
+  displayDashboard();
+  displayCategoryItems();
 
-  const badge =
-    document.getElementById(
-      'buyListBadge'
-    );
+  google.script.run
+    .withSuccessHandler(function (result) {
+      if (!applyMutationResult(result)) {
+        item.addToBuy = oldValue;
+      }
+      updateBuyListFromItems();
+      updateBuyBadge();
+      displayDashboard();
+      displayCategoryItems();
+      renderBuyList();
+    })
+    .withFailureHandler(function (error) {
+      item.addToBuy = oldValue;
+      updateBuyListFromItems();
+      updateBuyBadge();
+      displayDashboard();
+      displayCategoryItems();
+      renderBuyList();
+      showError(error);
+    })
+    .toggleAddToBuy(row);
+}
 
+function updateBuyListFromItems() {
+  buyList = items.filter(isBuyItem);
+}
 
-  if (!badge) {
-    return;
-  }
+function showBuyList() {
+  updateBuyListFromItems();
+  showOnlyBuyList();
+  renderBuyList();
+}
 
+function renderBuyList() {
+  const tbody = document.getElementById('buyListTableBody');
+  const count = document.getElementById('buyListCount');
+  if (!tbody) return;
 
   updateBuyListFromItems();
 
+  if (count) {
+    count.innerText = buyList.length + (buyList.length === 1 ? ' item' : ' items');
+  }
 
-  badge.innerText =
-    buyList.length;
+  if (!buyList.length) {
+    tbody.innerHTML = `
+      <tr>
+        <td colspan="5" class="empty-message">Your Buy List is empty.</td>
+      </tr>
+    `;
+    return;
+  }
 
+  const sorted = buyList.slice().sort(function (a, b) {
+    return String(a.item || '').localeCompare(String(b.item || ''), undefined, { sensitivity: 'base' });
+  });
+
+  tbody.innerHTML = sorted.map(function (item) {
+    const link = item.link
+      ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener noreferrer" class="open-link">${escapeHtml(item.link)}</a>`
+      : '-';
+
+    return `
+      <tr>
+        <td><strong>${escapeHtml(item.item)}</strong></td>
+        <td>${escapeHtml(item.category)}</td>
+        <td>${link}</td>
+        <td class="notes-column">${escapeHtml(item.notes || '-')}</td>
+        <td>
+          <button type="button" class="save-button bought-button" onclick="finishBuying(${Number(item.row)})">✓ Bought</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
+function finishBuying(row) {
+  const item = findItem(row);
+  if (!item) return;
+
+  const oldValue = isBuyItem(item);
+  item.addToBuy = false;
+  updateBuyListFromItems();
+  updateBuyBadge();
+  renderBuyList();
+  displayDashboard();
+  displayCategoryItems();
+
+  google.script.run
+    .withSuccessHandler(function (result) {
+      if (!applyMutationResult(result)) {
+        item.addToBuy = oldValue;
+      }
+      updateBuyListFromItems();
+      updateBuyBadge();
+      renderBuyList();
+      displayDashboard();
+      displayCategoryItems();
+    })
+    .withFailureHandler(function (error) {
+      item.addToBuy = oldValue;
+      updateBuyListFromItems();
+      updateBuyBadge();
+      renderBuyList();
+      displayDashboard();
+      displayCategoryItems();
+      showError(error);
+    })
+    .finishBuying(row);
+}
+
+function updateBuyBadge() {
+  const badge = document.getElementById('buyListBadge');
+  if (!badge) return;
+  updateBuyListFromItems();
+  badge.innerText = buyList.length;
+}
 
 /* =========================================================
    SETTINGS
 ========================================================= */
-
 function showSettings() {
-
   showOnlySettings();
-
   cancelCategoryEdit();
-
   renderSettingsCategories();
-
 }
-
-
-/* =========================================================
-   RENDER SETTINGS CATEGORIES
-========================================================= */
 
 function renderSettingsCategories() {
+  const container = document.getElementById('categoryList');
+  if (!container) return;
 
-  const container =
-    document.getElementById(
-      'categoryList'
-    );
-
-
-  if (!container) {
+  if (!categoryData.length) {
+    container.innerHTML = '<div class="empty-message">No categories added.</div>';
     return;
   }
 
-
-  if (categoryData.length === 0) {
-
-    container.innerHTML = `
-
-      <div class="empty-message">
-        No categories added.
-      </div>
-
-    `;
-
-    return;
-
-  }
-
-
-  let html = '';
-
-
-  categoryData.forEach(function (cat) {
-
-    const name =
-      cat.category ||
-      cat.name ||
-      '';
-
-
-    const icon =
-      cat.icon ||
-      '🛒';
-
-
-    if (!name) {
-      return;
-    }
-
-
-    html += `
-
-      <div class="settings-category">
-
-        <div class="settings-category-info">
-
-          <span class="settings-category-icon">
-            ${escapeHtml(icon)}
-          </span>
-
-          <span class="settings-category-name">
-            ${escapeHtml(name)}
-          </span>
-
-        </div>
-
-        <div class="settings-category-actions">
-
-          <button
-            type="button"
-            class="edit-category-button"
-            onclick="editCategoryByName(${JSON.stringify(name)})">
-
-            ✏️ Edit
-
-          </button>
-
-          <button
-            type="button"
-            class="delete-button"
-            onclick="deleteCategoryItem(${JSON.stringify(name)})">
-
-            Delete
-
-          </button>
-
-        </div>
-
-      </div>
-
-    `;
-
+  const sorted = categoryData.slice().sort(function (a, b) {
+    return String(a.category || '').localeCompare(String(b.category || ''), undefined, { sensitivity: 'base' });
   });
 
+  container.innerHTML = sorted.map(function (cat) {
+    const name = cat.category || cat.name || '';
+    const icon = cat.icon || '🛒';
 
-  container.innerHTML =
-    html;
-
+    return `
+      <div class="settings-category">
+        <div class="settings-category-left">
+          <span class="settings-category-icon">${escapeHtml(icon)}</span>
+          <span class="settings-category-name">${escapeHtml(name)}</span>
+        </div>
+        <div class="settings-category-actions">
+          <button type="button" class="edit-category-button" onclick="editCategoryByName(${JSON.stringify(name)})">✏️ Edit</button>
+          <button type="button" class="settings-category-delete" onclick="deleteCategoryItem(${JSON.stringify(name)})">Delete</button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
-
-
-/* =========================================================
-   ADD / UPDATE CATEGORY
-========================================================= */
 
 function addNewCategory() {
+  const nameField = document.getElementById('newCategory');
+  const iconField = document.getElementById('newCategoryIcon');
+  const saveButton = document.getElementById('categorySaveButton');
 
-  const nameField =
-    document.getElementById(
-      'newCategory'
-    );
-
-
-  const iconField =
-    document.getElementById(
-      'newCategoryIcon'
-    );
-
-
-  const saveButton =
-    document.getElementById(
-      'categorySaveButton'
-    );
-
-
-  const category =
-    nameField
-      ? nameField.value.trim()
-      : '';
-
-
-  const icon =
-    iconField
-      ? iconField.value.trim()
-      : '🛒';
-
+  const category = nameField ? nameField.value.trim() : '';
+  const icon = iconField ? iconField.value.trim() : '🛒';
+  const editingCategory = nameField ? (nameField.dataset.editingCategory || '') : '';
 
   if (!category) {
+    alert('Please enter a category name.');
+    if (nameField) nameField.focus();
+    return;
+  }
 
-    alert(
-      'Please enter a category name.'
-    );
+  const duplicate = categories.some(function (name) {
+    return normalize(name) === normalize(category) &&
+      normalize(name) !== normalize(editingCategory);
+  });
 
-    if (nameField) {
-      nameField.focus();
+  if (duplicate) {
+    alert('This category already exists.');
+    return;
+  }
+
+  if (saveButton) saveButton.disabled = true;
+
+  const done = function (result) {
+    if (saveButton) saveButton.disabled = false;
+    if (!applyMutationResult(result)) return;
+
+    currentCategory = category;
+    cancelCategoryEdit();
+    renderEverything();
+
+    if (editingCategory) {
+      showSettings();
+    } else {
+      showDashboard();
+      setTimeout(function () { scrollNewCategoryIntoView(category); }, 50);
     }
+  };
 
-    return;
-
-  }
-
-
-  const editingCategory =
-    nameField
-      ? (
-          nameField.dataset.editingCategory ||
-          ''
-        )
-      : '';
-
-
-  const duplicate =
-    categories.some(function (name) {
-
-      return normalize(name) ===
-        normalize(category);
-
-    });
-
-
-  if (
-    duplicate &&
-    !editingCategory
-  ) {
-
-    alert(
-      'This category already exists.'
-    );
-
-    return;
-
-  }
-
-
-  /* UPDATE */
+  const fail = function (error) {
+    if (saveButton) saveButton.disabled = false;
+    showError(error);
+  };
 
   if (editingCategory) {
-
     google.script.run
-
-      .withSuccessHandler(function (result) {
-
-        if (
-          result &&
-          result.success === false
-        ) {
-
-          alert(
-            result.message ||
-            'Unable to update category.'
-          );
-
-          return;
-
-        }
-
-
-        currentCategory =
-          category;
-
-
-        cancelCategoryEdit();
-
-
-        refreshAppData(function () {
-
-          showSettings();
-
-        });
-
-      })
-
-      .withFailureHandler(showError)
-
-      .updateCategory(
-        editingCategory,
-        category,
-        icon || '🛒'
-      );
-
-
-    return;
-
+      .withSuccessHandler(done)
+      .withFailureHandler(fail)
+      .updateCategory(editingCategory, category, icon || '🛒');
+  } else {
+    google.script.run
+      .withSuccessHandler(done)
+      .withFailureHandler(fail)
+      .addCategory(category, icon || '🛒');
   }
-
-
-  /* ADD */
-
-  google.script.run
-
-    .withSuccessHandler(function (result) {
-
-      if (
-        result &&
-        result.success === false
-      ) {
-
-        alert(
-          result.message ||
-          'Unable to add category.'
-        );
-
-        return;
-
-      }
-
-
-      currentCategory =
-        category;
-
-
-      if (nameField) {
-        nameField.value = '';
-      }
-
-
-      if (iconField) {
-        iconField.value = '';
-      }
-
-
-      if (saveButton) {
-
-        saveButton.innerText =
-          '＋ Add Category';
-
-      }
-
-
-      refreshAppData(function () {
-
-        showDashboard();
-
-        setTimeout(function () {
-
-          scrollNewCategoryIntoView(
-            category
-          );
-
-        }, 100);
-
-      });
-
-    })
-
-    .withFailureHandler(showError)
-
-    .addCategory(
-      category,
-      icon || '🛒'
-    );
-
 }
-
-
-/* =========================================================
-   EDIT CATEGORY
-========================================================= */
 
 function editCategoryByName(category) {
-
-  const cat =
-    categoryData.find(function (item) {
-
-      const name =
-        item.category ||
-        item.name ||
-        '';
-
-
-      return normalize(name) ===
-        normalize(category);
-
-    });
-
-
+  const cat = categoryData.find(function (x) {
+    return normalize(x.category || x.name) === normalize(category);
+  });
   if (!cat) {
-
-    alert(
-      'Category information not found.'
-    );
-
-    return;
-
-  }
-
-
-  const nameField =
-    document.getElementById(
-      'newCategory'
-    );
-
-
-  const iconField =
-    document.getElementById(
-      'newCategoryIcon'
-    );
-
-
-  const saveButton =
-    document.getElementById(
-      'categorySaveButton'
-    );
-
-
-  if (!nameField) {
+    alert('Category information not found.');
     return;
   }
 
+  const nameField = document.getElementById('newCategory');
+  const iconField = document.getElementById('newCategoryIcon');
+  const saveButton = document.getElementById('categorySaveButton');
+  const cancelButton = document.getElementById('categoryCancelButton');
 
-  nameField.value =
-    cat.category ||
-    cat.name ||
-    '';
+  nameField.value = cat.category || cat.name || '';
+  iconField.value = cat.icon || '🛒';
+  nameField.dataset.editingCategory = cat.category || cat.name || '';
 
-
-  if (iconField) {
-
-    iconField.value =
-      cat.icon ||
-      '🛒';
-
-  }
-
-
-  nameField.dataset.editingCategory =
-    cat.category ||
-    cat.name ||
-    '';
-
-
-  if (saveButton) {
-
-    saveButton.innerText =
-      '💾 Save Changes';
-
-  }
-
-
+  if (saveButton) saveButton.innerText = '💾 Save Changes';
+  if (cancelButton) cancelButton.style.display = 'inline-block';
   nameField.focus();
-
 }
-
-
-/* =========================================================
-   BACKWARD COMPATIBILITY
-========================================================= */
 
 function editCategory(category) {
-
   editCategoryByName(category);
-
 }
-
-
-/* =========================================================
-   CANCEL CATEGORY EDIT
-========================================================= */
 
 function cancelCategoryEdit() {
-
-  const nameField =
-    document.getElementById(
-      'newCategory'
-    );
-
-
-  const iconField =
-    document.getElementById(
-      'newCategoryIcon'
-    );
-
-
-  const saveButton =
-    document.getElementById(
-      'categorySaveButton'
-    );
-
+  const nameField = document.getElementById('newCategory');
+  const iconField = document.getElementById('newCategoryIcon');
+  const saveButton = document.getElementById('categorySaveButton');
+  const cancelButton = document.getElementById('categoryCancelButton');
 
   if (nameField) {
-
     nameField.value = '';
-
     delete nameField.dataset.editingCategory;
-
   }
-
-
-  if (iconField) {
-
-    iconField.value = '';
-
-  }
-
-
-  if (saveButton) {
-
-    saveButton.innerText =
-      '＋ Add Category';
-
-  }
-
+  if (iconField) iconField.value = '';
+  if (saveButton) saveButton.innerText = '＋ Add Category';
+  if (cancelButton) cancelButton.style.display = 'none';
 }
-
-
-/* =========================================================
-   DELETE CATEGORY
-========================================================= */
 
 function deleteCategoryItem(category) {
+  const count = items.filter(function (item) {
+    return normalize(item.category) === normalize(category);
+  }).length;
 
-  const categoryItems =
-    items.filter(function (item) {
-
-      return normalize(item.category) ===
-        normalize(category);
-
-    });
-
-
-  let message =
-    'Delete category "' +
-    category +
-    '"?';
-
-
-  if (categoryItems.length > 0) {
-
-    message +=
-      '\n\nThis category contains ' +
-      categoryItems.length +
-      ' item' +
-      (
-        categoryItems.length === 1
-          ? ''
-          : 's'
-      ) +
-      '.';
-
-  }
-
-
-  if (!confirm(message)) {
+  let message = 'Delete category "' + category + '"?';
+  if (count) {
+    message += '\n\nThis category contains ' + count + (count === 1 ? ' item.' : ' items.') +
+      '\nThe category must be empty before it can be deleted.';
+    alert(message);
     return;
   }
 
+  if (!confirm(message)) return;
 
   google.script.run
-
     .withSuccessHandler(function (result) {
-
-      if (
-        result &&
-        result.success === false
-      ) {
-
-        alert(
-          result.message ||
-          'Unable to delete category.'
-        );
-
-        return;
-
-      }
-
-
-      if (
-        normalize(currentCategory) ===
-        normalize(category)
-      ) {
-
-        const remaining =
-          categories.filter(function (name) {
-
-            return normalize(name) !==
-              normalize(category);
-
-          });
-
-
-        currentCategory =
-          remaining.length
-            ? remaining[0]
-            : 'Grocery';
-
-      }
-
-
-      refreshAppData(function () {
-
-        showSettings();
-
-      });
-
+      if (!applyMutationResult(result)) return;
+      if (normalize(currentCategory) === normalize(category)) currentCategory = ALL_ITEMS;
+      renderEverything();
+      showSettings();
     })
-
     .withFailureHandler(showError)
-
     .deleteCategory(category);
-
 }
-
-
-/* =========================================================
-   SCROLL NEW CATEGORY INTO VIEW
-========================================================= */
 
 function scrollNewCategoryIntoView(category) {
+  const container = document.getElementById('categoryCards');
+  if (!container) return;
 
-  const container =
-    document.getElementById(
-      'categoryCards'
-    );
-
-
-  if (!container) {
-    return;
-  }
-
-
-  const cards =
-    container.querySelectorAll(
-      '.category-card'
-    );
-
-
+  const cards = container.querySelectorAll('.category-card');
   cards.forEach(function (card) {
-
-    const nameElement =
-      card.querySelector(
-        '.category-card-name'
-      );
-
-
-    if (!nameElement) {
-      return;
+    const name = card.querySelector('.category-card-name');
+    if (name && normalize(name.textContent) === normalize(category)) {
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
     }
-
-
-    if (
-      normalize(
-        nameElement.textContent
-      ) ===
-      normalize(category)
-    ) {
-
-      card.scrollIntoView({
-
-        behavior:
-          'smooth',
-
-        block:
-          'nearest',
-
-        inline:
-          'center'
-
-      });
-
-    }
-
   });
-
 }
 
-
 /* =========================================================
-   CATEGORY DROPDOWN A → Z
+   CATEGORY DROPDOWN
 ========================================================= */
-
 function populateCategoryDropdown() {
+  const select = document.getElementById('categoryField');
+  if (!select) return;
 
-  const select =
-    document.getElementById(
-      'categoryField'
-    );
+  const current = select.value;
+  const sorted = categories.slice().sort(function (a, b) {
+    return String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
+  });
 
-
-  if (!select) {
-    return;
-  }
-
-
-  const current =
-    select.value;
-
-
-  const sorted =
-    [...categories].sort(function (a, b) {
-
-      return String(a)
-        .trim()
-        .localeCompare(
-          String(b).trim(),
-          undefined,
-          {
-            sensitivity: 'base'
-          }
-        );
-
-    });
-
-
-  select.innerHTML = `
-
-    <option value="">
-      Select Category
-    </option>
-
-  `;
-
+  select.innerHTML = '<option value="">Select Category</option>';
 
   sorted.forEach(function (category) {
-
-    const option =
-      document.createElement(
-        'option'
-      );
-
-
-    option.value =
-      category;
-
-
-    option.textContent =
-      category;
-
-
-    select.appendChild(
-      option
-    );
-
+    const option = document.createElement('option');
+    option.value = category;
+    option.textContent = category;
+    select.appendChild(option);
   });
 
-
-  if (current) {
-
-    select.value =
-      current;
-
+  if (current && sorted.some(function (x) { return normalize(x) === normalize(current); })) {
+    select.value = current;
   }
-
 }
 
-
 /* =========================================================
-   SHOW DASHBOARD
+   PAGE VISIBILITY
 ========================================================= */
-
 function showDashboard() {
-
+  currentCategory = ALL_ITEMS;
+  clearGlobalSearch(false);
   showOnlyShoppingContent();
-
+  updateSelectedCategoryHeader();
   displayDashboard();
-
   displayCategoryItems();
-
 }
-
-
-/* =========================================================
-   SHOW SHOPPING PAGE
-========================================================= */
 
 function showOnlyShoppingPage() {
+  const shoppingPage = document.getElementById('shoppingPage');
+  const settings = document.getElementById('settingsPage');
 
-  const shoppingPage =
-    document.getElementById(
-      'shoppingPage'
-    );
-
-
-  if (shoppingPage) {
-
-    shoppingPage.style.display =
-      'block';
-
-  }
-
-
-  const settings =
-    document.getElementById(
-      'settingsPage'
-    );
-
-
-  if (settings) {
-
-    settings.classList.remove(
-      'active'
-    );
-
-  }
-
+  if (shoppingPage) shoppingPage.style.display = 'block';
+  if (settings) settings.classList.remove('active');
 }
-
-
-/* =========================================================
-   SHOW SHOPPING CONTENT
-========================================================= */
 
 function showOnlyShoppingContent() {
-
   showOnlyShoppingPage();
 
+  const categoryContent = document.getElementById('categoryContent');
+  const buyListView = document.getElementById('buyListView');
+  const itemForm = document.getElementById('itemForm');
 
-  const categoryContent =
-    document.getElementById(
-      'categoryContent'
-    );
-
-
-  if (categoryContent) {
-
-    categoryContent.style.display =
-      'block';
-
-  }
-
-
-  const buyListView =
-    document.getElementById(
-      'buyListView'
-    );
-
-
-  if (buyListView) {
-
-    buyListView.style.display =
-      'none';
-
-  }
-
-
-  const itemForm =
-    document.getElementById(
-      'itemForm'
-    );
-
-
-  if (itemForm) {
-
-    itemForm.style.display =
-      'none';
-
-  }
-
+  if (categoryContent) categoryContent.style.display = 'block';
+  if (buyListView) buyListView.style.display = 'none';
+  if (itemForm) itemForm.style.display = 'none';
 }
-
-
-/* =========================================================
-   SHOW BUY LIST
-========================================================= */
 
 function showOnlyBuyList() {
-
   showOnlyShoppingPage();
 
+  const categoryContent = document.getElementById('categoryContent');
+  const buyListView = document.getElementById('buyListView');
+  const itemForm = document.getElementById('itemForm');
 
-  const categoryContent =
-    document.getElementById(
-      'categoryContent'
-    );
-
-
-  if (categoryContent) {
-
-    categoryContent.style.display =
-      'none';
-
-  }
-
-
-  const itemForm =
-    document.getElementById(
-      'itemForm'
-    );
-
-
-  if (itemForm) {
-
-    itemForm.style.display =
-      'none';
-
-  }
-
-
-  const buyListView =
-    document.getElementById(
-      'buyListView'
-    );
-
-
-  if (buyListView) {
-
-    buyListView.style.display =
-      'block';
-
-  }
-
+  if (categoryContent) categoryContent.style.display = 'none';
+  if (buyListView) buyListView.style.display = 'block';
+  if (itemForm) itemForm.style.display = 'none';
 }
-
-
-/* =========================================================
-   SHOW ITEM FORM
-========================================================= */
 
 function showOnlyItemForm() {
-
   showOnlyShoppingPage();
 
+  const categoryContent = document.getElementById('categoryContent');
+  const buyListView = document.getElementById('buyListView');
+  const itemForm = document.getElementById('itemForm');
 
-  const categoryContent =
-    document.getElementById(
-      'categoryContent'
-    );
-
-
-  if (categoryContent) {
-
-    categoryContent.style.display =
-      'none';
-
-  }
-
-
-  const buyListView =
-    document.getElementById(
-      'buyListView'
-    );
-
-
-  if (buyListView) {
-
-    buyListView.style.display =
-      'none';
-
-  }
-
-
-  const itemForm =
-    document.getElementById(
-      'itemForm'
-    );
-
-
-  if (itemForm) {
-
-    itemForm.style.display =
-      'block';
-
-  }
-
+  if (categoryContent) categoryContent.style.display = 'none';
+  if (buyListView) buyListView.style.display = 'none';
+  if (itemForm) itemForm.style.display = 'block';
 }
-
-
-/* =========================================================
-   SHOW SETTINGS
-========================================================= */
 
 function showOnlySettings() {
+  const shoppingPage = document.getElementById('shoppingPage');
+  const settings = document.getElementById('settingsPage');
 
-  const shoppingPage =
-    document.getElementById(
-      'shoppingPage'
-    );
-
-
-  if (shoppingPage) {
-
-    shoppingPage.style.display =
-      'none';
-
-  }
-
-
-  const settings =
-    document.getElementById(
-      'settingsPage'
-    );
-
-
-  if (settings) {
-
-    settings.classList.add(
-      'active'
-    );
-
-  }
-
-
-  const buyListView =
-    document.getElementById(
-      'buyListView'
-    );
-
-
-  if (buyListView) {
-
-    buyListView.style.display =
-      'none';
-
-  }
-
-
-  const itemForm =
-    document.getElementById(
-      'itemForm'
-    );
-
-
-  if (itemForm) {
-
-    itemForm.style.display =
-      'none';
-
-  }
-
+  if (shoppingPage) shoppingPage.style.display = 'none';
+  if (settings) settings.classList.add('active');
 }
 
-
 /* =========================================================
-   BUY CHECK
+   HELPERS
 ========================================================= */
+function findItem(row) {
+  return items.find(function (item) {
+    return Number(item.row) === Number(row);
+  });
+}
+
+function isFavorite(item) {
+  return item && (item.favorite === true || normalize(item.favorite) === 'true');
+}
 
 function isBuyItem(item) {
-
-  return (
-
-    item.addToBuy === true ||
-
-    item.addToBuy === 'true' ||
-
-    item.buy === true ||
-
-    item.buy === 'true'
-
-  );
-
+  return item && (item.addToBuy === true || normalize(item.addToBuy) === 'true');
 }
-
-
-/* =========================================================
-   CATEGORY CHECK
-========================================================= */
 
 function categoryExists(category) {
-
   return categories.some(function (name) {
-
-    return normalize(name) ===
-      normalize(category);
-
+    return normalize(name) === normalize(category);
   });
-
 }
-
-
-/* =========================================================
-   NORMALIZE
-========================================================= */
 
 function normalize(value) {
-
-  return String(
-
-    value === undefined ||
-    value === null
-      ? ''
-      : value
-
-  )
-
-    .trim()
-
-    .toLowerCase();
-
+  return String(value == null ? '' : value).trim().toLowerCase();
 }
-
-
-/* =========================================================
-   ESCAPE HTML
-========================================================= */
 
 function escapeHtml(value) {
-
-  return String(
-
-    value === undefined ||
-    value === null
-      ? ''
-      : value
-
-  )
-
-    .replace(
-      /&/g,
-      '&amp;'
-    )
-
-    .replace(
-      /</g,
-      '&lt;'
-    )
-
-    .replace(
-      />/g,
-      '&gt;'
-    )
-
-    .replace(
-      /"/g,
-      '&quot;'
-    )
-
-    .replace(
-      /'/g,
-      '&#039;'
-    );
-
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
 }
 
-
-/* =========================================================
-   ERROR
-========================================================= */
+function displayEverythingLocal() {
+  updateBuyListFromItems();
+  updateBuyBadge();
+  displayDashboard();
+  updateSelectedCategoryHeader();
+  displayCategoryItems();
+  renderBuyList();
+  renderSettingsCategories();
+  updateCategoryScrollbar();
+}
 
 function showError(error) {
-
-  console.error(
-    'Shopping Hub Error:',
-    error
-  );
-
-
-  alert(
-
-    error &&
-    error.message
-
-      ? error.message
-
-      : 'Something went wrong.'
-
-  );
-
+  console.error('Shopping Hub Error:', error);
+  alert(error && error.message ? error.message : 'Something went wrong.');
 }
-
 </script>

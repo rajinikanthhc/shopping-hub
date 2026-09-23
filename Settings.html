@@ -1,126 +1,33 @@
-<section
-  id="settingsPage"
-  class="settings-page">
-
-
-  <!-- =================================
-       SETTINGS CARD
-  ================================== -->
-
+<section id="settingsPage" class="settings-page">
   <div class="settings-card">
 
-
-    <!-- =================================
-         HEADER
-    ================================== -->
-
     <div class="settings-header">
-
-
       <div>
-
-        <h2>
-          ⚙️ Settings
-        </h2>
-
-        <div class="category-subtitle">
-          Manage shopping categories
-        </div>
-
+        <h2>⚙️ Settings</h2>
+        <div class="category-subtitle">Manage shopping categories</div>
       </div>
 
-
-      <!-- BACK TO DASHBOARD -->
-
-      <button
-        type="button"
-        class="back-dashboard-button"
-        onclick="showDashboard()">
-
+      <button type="button" class="back-dashboard-button" onclick="showDashboard()">
         ← Dashboard
-
       </button>
-
-
     </div>
-
-
-
-    <!-- =================================
-         ADD NEW CATEGORY
-    ================================== -->
 
     <div class="category-input-row">
-
-
-      <!-- CATEGORY NAME -->
-
-      <input
-        type="text"
-        id="newCategory"
-        placeholder="Enter new category">
-
-
-      <!-- CATEGORY ICON -->
-
-      <input
-        type="text"
-        id="newCategoryIcon"
-        placeholder="Icon"
-        maxlength="4"
-        class="category-icon-input">
-
-
-      <!-- ADD BUTTON -->
-
-      <button
-        type="button"
-        class="save-button"
-        onclick="addNewCategory()">
-
+      <input type="text" id="newCategory" placeholder="Enter category" autocomplete="off">
+      <input type="text" id="newCategoryIcon" placeholder="Icon" maxlength="4" class="category-icon-input">
+      <button type="button" id="categorySaveButton" class="save-button" onclick="addNewCategory()">
         ＋ Add Category
-
       </button>
-
-
+      <button type="button" id="categoryCancelButton" class="cancel-button" onclick="cancelCategoryEdit()" style="display:none;">
+        Cancel
+      </button>
     </div>
 
-
-
-    <!-- =================================
-         HELP TEXT
-    ================================== -->
-
-    <div
-      class="category-help">
-
-      Example:
-      <strong>Bakery</strong>
-      🍞
-
-      &nbsp; or &nbsp;
-
-      <strong>Beverages</strong>
-      🥤
-
+    <div class="category-help">
+      Example: <strong>Bakery</strong> 🍞 &nbsp; or &nbsp; <strong>Beverages</strong> 🥤
     </div>
 
-
-
-    <!-- =================================
-         CATEGORY LIST
-    ================================== -->
-
-    <div
-      id="categoryList"
-      class="settings-category-list">
-
-      <!-- Categories loaded by JavaScript -->
-
-    </div>
-
+    <div id="categoryList" class="settings-category-list"></div>
 
   </div>
-
-
 </section>

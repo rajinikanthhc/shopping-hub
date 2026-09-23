@@ -1,156 +1,37 @@
 <header class="header">
-
-  <!-- =================================
-       BRAND
-  ================================== -->
-
   <div class="brand">
-
-    <div class="brand-icon">
-      🛒
-    </div>
-
+    <div class="brand-icon">🛒</div>
     <div class="brand-text">
-
-      <h1>
-        Shopping Hub
-      </h1>
-
-      <div class="subtitle">
-        My Personal Shopping List
-      </div>
-
+      <h1>Shopping Hub</h1>
+      <div class="subtitle">My Personal Shopping List</div>
     </div>
-
   </div>
-
-
-  <!-- =================================
-       HEADER ACTIONS
-  ================================== -->
 
   <div class="header-actions">
-
-
-    <!-- =================================
-         BUY LIST
-    ================================== -->
-
-    <button
-      type="button"
-      class="buy-list-top-button"
-      onclick="showBuyList()">
-
-      🛒
-
-      <span>
-        Buy List
-      </span>
-
-      <span
-        id="buyListBadge"
-        class="buy-badge">
-
-        0
-
-      </span>
-
+    <button type="button" class="buy-list-top-button" onclick="showBuyList()">
+      🛒 <span>Buy List</span>
+      <span id="buyListBadge" class="buy-badge">0</span>
     </button>
 
-
-    <!-- =================================
-         OPEN SHEET
-    ================================== -->
-
-    <button
-      type="button"
-      class="open-sheet-top-button"
-      onclick="openSheet()">
-
-      📊
-
-      <span>
-        Open Sheet
-      </span>
-
+    <button type="button" class="open-sheet-top-button" onclick="openSheet()">
+      📊 <span>Open Sheet</span>
     </button>
-
-
-    <!-- =================================
-         GLOBAL SEARCH
-    ================================== -->
 
     <div class="global-search">
-
-      <span class="search-icon">
-        🔍
-      </span>
-
-      <input
-        type="text"
-        id="globalSearch"
-        placeholder="Search item or category..."
-        oninput="globalSearchChanged()">
-
-      <button
-        type="button"
-        class="clear-global-search"
-        id="clearGlobalSearch"
-        onclick="clearGlobalSearch()">
-
-        ✕
-
-      </button>
-
+      <span class="search-icon">🔍</span>
+      <input type="text" id="globalSearch" placeholder="Search item or category..." oninput="globalSearchChanged()">
+      <button type="button" class="clear-global-search" id="clearGlobalSearch" onclick="clearGlobalSearch()">✕</button>
     </div>
 
-
-    <!-- =================================
-         SORT
-    ================================== -->
-
-    <select
-      id="sortSelect"
-      class="sort-select"
-      onchange="sortChanged()">
-
-      <option value="favoriteAsc">
-        ⭐ Favorites + A → Z
-      </option>
-
-      <option value="itemAsc">
-        Item A → Z
-      </option>
-
-      <option value="itemDesc">
-        Item Z → A
-      </option>
-
-      <option value="buyFirst">
-        🛒 Buy First
-      </option>
-
+    <select id="sortSelect" class="sort-select" onchange="sortChanged()" aria-label="Sort items">
+      <option value="favoriteAsc">⭐ Favorites + A → Z</option>
+      <option value="itemAsc">Item A → Z</option>
+      <option value="itemDesc">Item Z → A</option>
+      <option value="buyFirst">🛒 Buy First</option>
     </select>
 
-
-    <!-- =================================
-         SETTINGS
-    ================================== -->
-
-    <button
-      type="button"
-      class="settings-top-button"
-      onclick="showSettings()">
-
-      ⚙️
-
-      <span>
-        Settings
-      </span>
-
+    <button type="button" class="settings-top-button" onclick="showSettings()">
+      ⚙️ <span>Settings</span>
     </button>
-
-
   </div>
-
 </header>
